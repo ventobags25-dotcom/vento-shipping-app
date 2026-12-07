@@ -169,6 +169,9 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + var(--sab) + 14px);transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--surface);padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transition:.2s;z-index:50;pointer-events:none}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .loading main{opacity:.55}
+body:not([data-role=admin]) .adminonly{display:none!important}
+body[data-role=wh] .nowh{display:none!important}
+body[data-role=admin] .staffonly{display:none!important}
 .alert{display:flex;align-items:center;gap:12px;width:100%;text-align:start;cursor:pointer;border-color:var(--critical);background:var(--crit-bg)}
 .alert .an{font-size:22px;font-weight:800;color:var(--critical);min-width:34px;text-align:center}
 .alert b{display:block;font-size:14px}.alert small{display:block;color:var(--text-2);font-size:12px}
@@ -176,7 +179,7 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
 @media (min-width:640px){.grid.k4{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
-<body>
+<body data-role="admin">
 <header class="appbar">
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h12v9H3z"/><path d="M15 10h4l2 3v3h-6"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg></div>
   <div class="t">
@@ -205,12 +208,12 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
     <div class="grid k4">
       <div class="card kpi hero"><div class="l"><span class="ic white"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span>الأوردرات</div><div class="v num" id="k-total">—</div><div class="f" id="k-total-f">&nbsp;</div></div>
       <div class="card kpi"><div class="l"><span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>في الطريق</div><div class="v num" id="k-open">—</div><div class="f">تحت التوصيل</div></div>
-      <div class="card kpi"><div class="l"><span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></span>نسبة التسليم</div><div class="v num" id="k-del">—</div><div class="f" id="k-del-f">&nbsp;</div></div>
-      <div class="card kpi"><div class="l"><span class="ic red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></span>نسبة المرتجع</div><div class="v num" id="k-ret">—</div><div class="f" id="k-ret-f">&nbsp;</div></div>
+      <div class="card kpi nowh"><div class="l"><span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></span>نسبة التسليم</div><div class="v num" id="k-del">—</div><div class="f" id="k-del-f">&nbsp;</div></div>
+      <div class="card kpi nowh"><div class="l"><span class="ic red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></span>نسبة المرتجع</div><div class="v num" id="k-ret">—</div><div class="f" id="k-ret-f">&nbsp;</div></div>
     </div>
 
-    <div class="sect">الفلوس</div>
-    <div class="grid k4">
+    <div class="sect adminonly">الفلوس</div>
+    <div class="grid k4 adminonly">
       <div class="card kpi"><div class="l"><span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></span>تحصيل COD</div><div class="v num" id="k-cod">—</div><div class="f">جنيه · المسلَّم</div></div>
       <div class="card kpi"><div class="l"><span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h13v10H3z"/><path d="M16 10h4l1 3v4h-5"/></svg></span>مصاريف بوسطة</div><div class="v num" id="k-fees">—</div><div class="f">جنيه</div></div>
       <div class="card kpi"><div class="l"><span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5M4 19h16"/><path d="M8 15l4-4 3 3 5-6"/></svg></span>شحن من العملاء</div><div class="v num" id="k-actual">—</div><div class="f">جنيه</div></div>
@@ -222,7 +225,7 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
       <h2>حالة الشحنات</h2><p class="sub">توزيع الشحنات في الفترة المختارة</p>
       <div class="sbar" id="sbar"></div><div class="slegend" id="slegend"></div>
     </div>
-    <div class="card">
+    <div class="card nowh">
       <h2>التسليم والمرتجع يومياً</h2><p class="sub">اسحب صباعك على الرسم عشان تشوف كل يوم</p>
       <div class="legend"><span><i style="background:var(--s1)"></i>اتسلم</span><span><i style="background:var(--s2)"></i>رجع / اترفض</span></div>
       <div class="chart" id="trend"></div>
@@ -257,16 +260,17 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
       </div>
     </div>
     <div class="card"><h2>الأداء حسب المحافظة</h2><p class="sub">نسبة التسليم وصافي الشحن لكل محافظة</p><div id="cities"></div></div>
-    <div class="card"><h2>أكتر أوردرات خسرت في الشحن</h2><p class="sub">مصاريف بوسطة أكتر من الشحن اللي العميل دفعه</p><ul class="list" id="over"></ul></div>
+    <div class="card adminonly"><h2>أكتر أوردرات خسرت في الشحن</h2><p class="sub">مصاريف بوسطة أكتر من الشحن اللي العميل دفعه</p><ul class="list" id="over"></ul></div>
   </section>
 
   <!-- ===== الإعدادات ===== -->
   <section data-view="settings" hidden>
-    <div class="card">
+    <div class="card adminonly">
       <h2>الربط بالشيت</h2><p class="sub">البيانات بتيجي من Google Sheets المربوط ببوسطة</p>
       <div class="field"><label for="s-api">رابط الـ Web App</label><input type="url" id="s-api" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"><small>رابط الـ Apps Script بعد ما تعمله Deploy</small></div>
       <div class="field"><label for="s-key">كود الدخول</label><input type="text" id="s-key" dir="ltr" autocomplete="off" placeholder="key"><small>نفس الكود اللي في الشيت (لو مفيش سيبه فاضي)</small></div>
-      <div class="row-btns"><button class="abtn pri" id="s-save">حفظ وتجربة</button><button class="abtn" id="s-share">ابعت لينك للتيم</button></div>
+      <div class="row-btns"><button class="abtn pri" id="s-save">حفظ وتجربة</button></div>
+      <p class="sub" style="margin:10px 0 0">👥 لينك كل واحد في التيم بيطلع من الشيت: قائمة <b>📦 Bosta</b> ← <b>👥 لينكات التيم</b></p>
       <div class="msg" id="s-msg"></div>
     </div>
     <div class="card">
@@ -285,7 +289,7 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
 <nav class="tabs">
   <button data-go="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>الرئيسية</button>
   <button data-go="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>الأوردرات</button>
-  <button data-go="cities"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>المحافظات</button>
+  <button data-go="cities" class="nowh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>المحافظات</button>
   <button data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>الإعدادات</button>
 </nav>
 
@@ -311,7 +315,7 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
   if (qs.get('api')) { LS.set('api', qs.get('api')); LS.set('key', qs.get('key') || ''); history.replaceState(null, '', location.pathname); }
   let API = LS.get('api', ''), KEY = LS.get('key', '');
 
-  let ALL = [], OFFICE = 0, OFFICE_DATES = null, COD_ISSUES = [], STUCK_DAYS = 2, MODE = 'demo';
+  let USER = { name: '', role: 'admin' }, ALL = [], OFFICE = 0, OFFICE_DATES = null, COD_ISSUES = [], STUCK_DAYS = 2, MODE = 'demo';
   const state = { days: 30, city: '', days2: 30, q: '', chip: 'all', limit: 60, view: 'home' };
 
   // ---------- theme ----------
@@ -389,6 +393,9 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
 
   function onData(d){
     if (d.company) { $('#company').textContent = d.company + ' · الشحن'; }
+    USER = d.user || { name: '', role: 'admin' };
+    if (!['admin','cs','wh'].includes(USER.role)) USER.role = 'cs';
+    document.body.dataset.role = USER.role;
     OFFICE = d.office || 0;
     OFFICE_DATES = Array.isArray(d.officeDates) ? d.officeDates.map(x => new Date(x)) : null;
     COD_ISSUES = d.codIssues || [];
@@ -408,7 +415,7 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
     const sel = $('#city'), cur = sel.value;
     sel.innerHTML = '<option value="">كل المحافظات</option>' + cities.map(c => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('');
     const t = new Date(d.updatedAt || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    $('#status').innerHTML = (MODE === 'demo' ? 'عرض تجريبي' : MODE === 'offline' ? 'آخر بيانات محفوظة' : 'متصل ببوسطة') + ' · <span class="num">' + t + '</span>';
+    $('#status').innerHTML = (USER.name && USER.role !== 'admin' ? esc(USER.name) + ' · ' : '') + (MODE === 'demo' ? 'عرض تجريبي' : MODE === 'offline' ? 'آخر بيانات محفوظة' : 'متصل ببوسطة') + ' · <span class="num">' + t + '</span>';
     render();
   }
 
@@ -464,7 +471,7 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
     const stuck = ALL.filter(isStuck).length, cod = COD_ISSUES.length;
     const box = (n, t, sub, chip) => `<button class="card alert" data-chip="${chip}"><span class="an num">${fmt(n)}</span><span><b>${t}</b><small>${sub}</small></span><span class="ar">‹</span></button>`;
     $('#alerts').innerHTML = (stuck ? box(stuck, 'شحنة متأخرة عند بوسطة', `عدّت ${STUCK_DAYS} يوم من ساعة ما بوسطة استلمتها`, 'stuck') : '') +
-      (cod ? box(cod, 'أوردر فيه فرق تحصيل', 'بوسطة حصّلت مبلغ مختلف عن الشيت', 'cod') : '');
+      (cod && USER.role === 'admin' ? box(cod, 'أوردر فيه فرق تحصيل', 'بوسطة حصّلت مبلغ مختلف عن الشيت', 'cod') : '');
   }
   $('#alerts').addEventListener('click', e => {
     const b = e.target.closest('[data-chip]'); if (!b) return;
@@ -564,7 +571,7 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
     if (!list.length) return `<li class="empty">${emptyText}</li>`;
     return list.map(r => { ROWMAP.set(r.tn, r); return `<li data-tn="${esc(r.tn)}">
       <div class="who"><b>${esc(r.customer || r.tn)}</b><small><span class="num">${esc(r.tn)}</span> · ${esc(r.city)} · ${ago(r.lu)}</small></div>
-      <div class="end">${pill(r.result)}<small><span class="num">${fmt(r.cod)}</span> ج</small></div></li>`; }).join('');
+      <div class="end">${pill(r.result)}${USER.role === 'admin' ? `<small><span class="num">${fmt(r.cod)}</span> ج</small>` : ''}</div></li>`; }).join('');
   }
   document.addEventListener('click', e => { const li = e.target.closest('li[data-tn]'); if (li) openSheet(ROWMAP.get(li.dataset.tn) || ALL.find(r => r.tn === li.dataset.tn)); });
 
@@ -575,7 +582,9 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
   function renderOrders(){
     const q = state.q.toLowerCase();
     const base = q ? ALL.filter(r => (r.tn + ' ' + (r.customer || '') + ' ' + (r.city || '') + ' ' + (r.phone || '')).toLowerCase().includes(q)) : ALL;
-    $('#chips').innerHTML = CHIPS.map(([k, t, f]) => `<button class="chip" data-c="${k}" aria-pressed="${state.chip === k}">${t}<span class="c num">${fmt(base.filter(f).length)}</span></button>`).join('');
+    const chips = CHIPS.filter(([k]) => !(k === 'loss' && USER.role !== 'admin') && !((k === 'del' || k === 'lost') && USER.role === 'wh'));
+    if (!chips.some(c => c[0] === state.chip)) state.chip = 'all';
+    $('#chips').innerHTML = chips.map(([k, t, f]) => `<button class="chip" data-c="${k}" aria-pressed="${state.chip === k}">${t}<span class="c num">${fmt(base.filter(f).length)}</span></button>`).join('');
     const f = CHIPS.find(c => c[0] === state.chip)[2];
     const list = base.filter(f).sort((a,b) => (b.lu || 0) - (a.lu || 0));
     $('#olist').innerHTML = orderItems(list.slice(0, state.limit), q ? 'مفيش أوردر بالبحث ده' : 'مفيش أوردرات');
@@ -591,9 +600,9 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
       o.n++; if (r.result === 'Delivered') o.d++; if (r.result === 'Returned') o.r++; o.fees += r.fees || 0; o.net += r.net || 0; });
     const list = Object.entries(m).sort((a,b) => b[1].n - a[1].n);
     $('#cities').innerHTML = list.length ? list.map(([c,o]) => { const rate = pct(o.d, o.d + o.r); return `<div class="city">
-      <div class="top"><b>${esc(c)}</b><span class="${o.net < 0 ? 'pos' : o.net > 0 ? 'neg' : ''}" style="font-weight:800"><span class="num">${o.net > 0 ? '+' : ''}${fmt(o.net)}</span> ج</span></div>
+      <div class="top"><b>${esc(c)}</b><span class="adminonly ${o.net < 0 ? 'pos' : o.net > 0 ? 'neg' : ''}" style="font-weight:800"><span class="num">${o.net > 0 ? '+' : ''}${fmt(o.net)}</span> ج</span></div>
       <div class="rate"><div class="track"><div class="fill" style="width:${rate}%"></div></div><span class="num" style="font-size:12px;font-weight:700">${rate.toFixed(0)}%</span></div>
-      <div class="meta"><span><span class="num">${fmt(o.n)}</span> شحنة · <span class="num">${fmt(o.d)}</span> اتسلم · <span class="num">${fmt(o.r)}</span> رجع</span><span>بوسطة <span class="num">${fmt(o.fees)}</span></span></div></div>`; }).join('')
+      <div class="meta"><span><span class="num">${fmt(o.n)}</span> شحنة · <span class="num">${fmt(o.d)}</span> اتسلم · <span class="num">${fmt(o.r)}</span> رجع</span><span class="adminonly">بوسطة <span class="num">${fmt(o.fees)}</span></span></div></div>`; }).join('')
       : '<div class="empty">مفيش بيانات</div>';
     const over = rows.filter(r => r.net < 0).sort((a,b) => a.net - b.net).slice(0, 15);
     $('#over').innerHTML = over.length ? over.map(r => { ROWMAP.set(r.tn, r); return `<li data-tn="${esc(r.tn)}">
@@ -612,10 +621,10 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
         <dt>رقم البوليصة</dt><dd><span class="num">${esc(r.tn)}</span></dd>
         <dt>المحافظة</dt><dd>${esc(r.city || '—')}</dd>
         ${r.phone ? `<dt>الموبايل</dt><dd><span class="num">${esc(r.phone)}</span></dd>` : ''}
-        <dt>التحصيل (COD)</dt><dd><span class="num">${fmt(r.cod)}</span> ج</dd>
+        ${USER.role === 'admin' ? `<dt>التحصيل (COD)</dt><dd><span class="num">${fmt(r.cod)}</span> ج</dd>
         <dt>الشحن اللي دفعه العميل</dt><dd><span class="num">${fmt2(r.shipPaid)}</span> ج</dd>
         <dt>مصاريف بوسطة</dt><dd>${r.fees == null ? 'لسه' : '<span class="num">' + fmt2(r.fees) + '</span> ج'}</dd>
-        <dt>صافي الشحن</dt><dd class="${r.net < 0 ? 'pos' : r.net > 0 ? 'neg' : ''}">${r.net == null ? '—' : '<span class="num">' + (r.net > 0 ? '+' : '') + fmt2(r.net) + '</span> ج'}</dd>
+        <dt>صافي الشحن</dt><dd class="${r.net < 0 ? 'pos' : r.net > 0 ? 'neg' : ''}">${r.net == null ? '—' : '<span class="num">' + (r.net > 0 ? '+' : '') + fmt2(r.net) + '</span> ج'}</dd>` : ''}
         ${r.reason ? `<dt>سبب الرفض</dt><dd>${esc(r.reason)}</dd>` : ''}
         <dt>آخر تحديث</dt><dd>${d(r.lu)}</dd>
         ${r.fd ? `<dt>اتقفل في</dt><dd>${d(r.fd)}</dd>` : ''}
@@ -648,12 +657,6 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
     if (!api) { msg.textContent = 'رجعنا للعرض التجريبي'; return; }
     msg.className = 'msg ' + (MODE === 'live' ? 'ok' : 'err');
     msg.textContent = MODE === 'live' ? `اتربط ✓ · ${fmt(ALL.length)} أوردر` : 'الربط مش شغال — اتأكد من الرابط والكود';
-  };
-  $('#s-share').onclick = async () => {
-    if (!API) { toast('حط الرابط الأول'); return; }
-    const link = location.origin + location.pathname + '?api=' + encodeURIComponent(API) + (KEY ? '&key=' + encodeURIComponent(KEY) : '');
-    if (navigator.share) { try { await navigator.share({ title: 'تطبيق متابعة الشحن', text: 'افتح اللينك ونزّل التطبيق على موبايلك:', url: link }); return; } catch(e){ if (e.name === 'AbortError') return; } }
-    copy(link, 'اتنسخ اللينك — ابعته للتيم');
   };
 
   // ---------- install (PWA) ----------
