@@ -504,10 +504,10 @@ body[data-role=admin] .staffonly{display:none!important}
     if (!('returnOtp' in d)) { el.hidden = true; return; }
     el.hidden = false;
     const o = d.returnOtp;
-    if (!o || !o.code) { el.className = 'card otp old'; el.innerHTML = '<div class="k"><small>🔑 كود استلام المرتجعات</small><b class="code">— — — —</b><small>لسه موصلش كود على الإيميل في آخر يومين</small></div>'; return; }
+    if (!o || !o.code) { el.className = 'card otp old'; el.innerHTML = '<div class="k"><small>🔑 كود استلام المرتجعات</small><b class="code">— — — —</b><small>مفيش كود مرتجع من بوسطة لسه</small></div>'; return; }
     const at = new Date(o.at), today = at.toDateString() === new Date().toDateString();
     el.className = 'card otp' + (today ? '' : ' old');
-    el.innerHTML = `<div class="k"><small>🔑 كود استلام المرتجعات ${today ? '' : '(مش بتاع النهارده)'}</small><b class="code num">${esc(o.code)}</b><small>وصل ${ago(at)} · ${at.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}</small></div><button id="otp-cp">نسخ</button>`;
+    el.innerHTML = `<div class="k"><small>🔑 كود استلام المرتجعات ${today ? '' : '(مش بتاع النهارده)'}</small><b class="code num">${esc(o.code)}</b><small>${o.count ? '<span class="num">' + o.count + '</span> مرتجع · ' : ''}وصل ${ago(at)} · ${at.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}</small></div><button id="otp-cp">نسخ</button>`;
     $('#otp-cp').onclick = () => copy(o.code, 'اتنسخ الكود');
     if (renderOtp.last && renderOtp.last !== o.code) toast('🔑 وصل كود مرتجع جديد: ' + o.code);
     renderOtp.last = o.code;
