@@ -282,7 +282,7 @@ body[data-role=admin] .staffonly{display:none!important}
       <p class="sub" style="margin:6px 0 10px">أندرويد: من قايمة Chrome (⋮) اختار <b>"تثبيت التطبيق"</b> أو <b>"إضافة للشاشة الرئيسية"</b>.<br>آيفون: من Safari دوس على زرار المشاركة ⬆️ واختار <b>"إضافة إلى الشاشة الرئيسية"</b>.</p>
       <button class="abtn pri" id="install" hidden>تثبيت التطبيق دلوقتي</button>
     </div>
-    <p style="text-align:center;color:var(--muted);font-size:12px">بيتحدث تلقائياً كل دقيقة وانت فاتح التطبيق · v1.0</p>
+    <p style="text-align:center;color:var(--muted);font-size:12px">بيتحدث تلقائياً كل 20 ثانية وانت فاتح التطبيق · v1.2</p>
   </section>
 </main>
 
@@ -396,6 +396,7 @@ body[data-role=admin] .staffonly{display:none!important}
     USER = d.user || { name: '', role: 'admin' };
     if (!['admin','cs','wh'].includes(USER.role)) USER.role = 'cs';
     document.body.dataset.role = USER.role;
+    const prev = new Map(ALL.map(r => [r.tn, r.result + '|' + (r.lastUpdate || '')]));
     OFFICE = d.office || 0;
     OFFICE_DATES = Array.isArray(d.officeDates) ? d.officeDates.map(x => new Date(x)) : null;
     COD_ISSUES = d.codIssues || [];
@@ -411,6 +412,10 @@ body[data-role=admin] .staffonly{display:none!important}
       shipPaid: +r.shipPaid || 0,
       net: r.net === '' || r.net == null ? null : +r.net
     }));
+    if (prev.size && MODE !== 'demo') {
+      const changed = ALL.filter(r => prev.get(r.tn) !== r.result + '|' + (r.lastUpdate || ''));
+      if (changed.length) toast('🔔 ' + (changed.length === 1 ? 'تحديث جديد: ' + (changed[0].customer || changed[0].tn) : changed.length + ' تحديث جديد من بوسطة'));
+    }
     const cities = [...new Set(ALL.map(r => r.city).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'ar'));
     const sel = $('#city'), cur = sel.value;
     sel.innerHTML = '<option value="">كل المحافظات</option>' + cities.map(c => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('');
@@ -667,7 +672,7 @@ body[data-role=admin] .staffonly{display:none!important}
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   // ---------- auto refresh ----------
-  setInterval(() => { if (document.visibilityState === 'visible' && MODE !== 'demo') load(); }, 60000);
+  setInterval(() => { if (document.visibilityState === 'visible' && MODE !== 'demo') load(); }, 20000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && MODE !== 'demo') load(); });
   addEventListener('online', () => load());
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => state.view === 'home' && renderTrend(filtered(state.days, state.city)), 150); });
