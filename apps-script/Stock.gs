@@ -1,0 +1,147 @@
+/**
+ * Vento × Bosta — المخزن (الأكواد بالألوان)
+ * ------------------------------------------------------------------
+ * ملف جديد جنب Code.gs في نفس مشروع Apps Script بتاع "Bosta Control".
+ * بيقرا ويكتب في شيت منفصل اسمه "Vento · المخزن" (مش شيت الشهر).
+ *
+ * الصلاحيات (من تاب "المستخدمين" زي باقي التطبيق):
+ *   مدير        → يشوف، يسجل وارد/صادر/جرد، ويضيف أكواد
+ *   مخزن        → يشوف ويسجل وارد/صادر/جرد
+ *   خدمة عملاء  → يشوف الكميات بس
+ *
+ * التطبيق بيكلم السكريبت كده:
+ *   GET  <WEBAPP_URL>?api=stock&key=<كود الشخص>            → البيانات
+ *   POST <WEBAPP_URL>?api=stock   body: {key, op, ...}      → تسجيل حركة / إضافة أكواد
+ */
+
+const STOCK_FILE_DEFAULT = '1oxHgEGF1ThkB7rYZt--XwB1o3lxChf1zQn2ckUs__PI';
+const ST_CODES = 'الأكواد', ST_MOVES = 'الحركة', ST_PAL = 'الألوان';
+const ST_TYPES = ['وارد', 'صادر', 'جرد'];
+
+function stockSS_() {
+  const id = String(getSetting_('STOCK_FILE_ID') || '').trim() || STOCK_FILE_DEFAULT;
+  return SpreadsheetApp.openById(id);
+}
+
+function stockCan_(u, what) {
+  if (!u) return false;
+  if (what === 'view') return true;
+  if (what === 'move') return u.role === 'admin' || u.role === 'wh';
+  if (what === 'codes') return u.role === 'admin';
+  return false;
+}
+
+// كل البيانات اللي التطبيق محتاجها، والرصيد بيتحسب هنا بنفس طريقة الشيت:
+// آخر "جرد" للكود ده + الوارد − الصادر اللي بعده
+function stockRead_(ss) {
+  const pal = {}, palList = [];
+  const ps = ss.getSheetByName(ST_PAL);
+  if (ps && ps.getLastRow() > 1) ps.getRange(2, 1, ps.getLastRow() - 1, 3).getDisplayValues().forEach(r => {
+    const n = String(r[0]).trim(); if (!n) return;
+    pal[n] = { code: String(r[1]).trim(), hex: String(r[2]).trim() };
+    palList.push({ name: n, code: pal[n].code, hex: pal[n].hex });
+  });
+
+  const items = [], byV = {};
+  const cs = ss.getSheetByName(ST_CODES);
+  if (cs && cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, 6).getDisplayValues().forEach((r, i) => {
+    const code = String(r[0]).trim(); if (!code) return;
+    const color = String(r[2]).trim(), p = pal[color] || {};
+    const v = String(r[4]).trim() || (code + (p.code ? '-' + p.code : ''));
+    const it = { row: i + 2, code: code, name: String(r[1]).trim(), color: color, ccode: p.code || '', hex: p.hex || '', v: v, min: Number(r[5]) || 0, qty: 0 };
+    items.push(it); byV[v] = it;
+  });
+
+  const moves = [];
+  const ms = ss.getSheetByName(ST_MOVES);
+  if (ms && ms.getLastRow() > 1) {
+    const vals = ms.getRange(2, 1, ms.getLastRow() - 1, 7).getValues();
+    const bal = {};
+    vals.forEach(r => {
+      const v = String(r[1]).trim(), t = String(r[2]).trim(), q = Number(r[3]) || 0;
+      if (!v || ST_TYPES.indexOf(t) === -1) return;
+      bal[v] = t === 'جرد' ? q : (bal[v] || 0) + (t === 'وارد' ? q : -q);
+      moves.push({ at: r[0] instanceof Date ? r[0].toISOString() : '', v: v, type: t, qty: q, after: bal[v], by: String(r[5] || ''), note: String(r[6] || '') });
+    });
+    Object.keys(bal).forEach(v => { if (byV[v]) byV[v].qty = bal[v]; });
+  }
+  return { palette: palList, items: items, byV: byV, moves: moves };
+}
+
+function stockData_(key) {
+  const u = userOf_(key);
+  if (!u) throw new Error('unauthorized');
+  const d = stockRead_(stockSS_());
+  return {
+    user: u,
+    can: { move: stockCan_(u, 'move'), codes: stockCan_(u, 'codes') },
+    palette: d.palette,
+    items: d.items,
+    moves: d.moves.slice(-300).reverse(),
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function stockPost_(e) {
+  let body = {};
+  try { body = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return { error: 'bad request' }; }
+  const u = userOf_(body.key);
+  if (!u) return { error: 'unauthorized' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { error: 'السيستم مشغول، جرب تاني كمان ثواني' };
+  try {
+    const ss = stockSS_();
+    if (body.op === 'move') {
+      if (!stockCan_(u, 'move')) return { error: 'مش مسموح لك تسجل حركة' };
+      const d = stockRead_(ss);
+      const it = d.byV[String(body.v || '').trim()];
+      const type = String(body.type || ''), qty = Math.floor(Number(body.qty));
+      if (!it) return { error: 'الكود ده مش موجود في الشيت' };
+      if (ST_TYPES.indexOf(type) === -1) return { error: 'نوع الحركة غلط' };
+      if (!(qty >= 0) || (type !== 'جرد' && qty === 0)) return { error: 'اكتب كمية صحيحة' };
+      const after = type === 'جرد' ? qty : it.qty + (type === 'وارد' ? qty : -qty);
+      if (after < 0) return { error: 'الكمية أكبر من الرصيد (' + it.qty + ')' };
+      const note = String(body.note || '').slice(0, 200);
+      ss.getSheetByName(ST_MOVES).appendRow([new Date(), it.v, type, qty, after, u.name, note]);
+      return Object.assign(stockData_(body.key), { ok: true, done: { v: it.v, after: after } });
+    }
+    if (body.op === 'addCodes') {
+      if (!stockCan_(u, 'codes')) return { error: 'إضافة الأكواد للمدير بس' };
+      const d = stockRead_(ss);
+      const names = {}; d.palette.forEach(p => names[p.name] = p);
+      const have = {}; d.items.forEach(it => have[it.code + '|' + it.color] = 1);
+      const rows = [], skipped = [];
+      (Array.isArray(body.items) ? body.items : []).slice(0, 300).forEach(x => {
+        const code = String(x.code || '').trim(), color = String(x.color || '').trim();
+        if (!code || !color) return;
+        if (!names[color]) { skipped.push(code + ' ' + color + ' (لون مش في صفحة الألوان)'); return; }
+        if (have[code + '|' + color]) { skipped.push(code + ' ' + color + ' (موجود)'); return; }
+        have[code + '|' + color] = 1;
+        rows.push([code, String(x.name || '').trim(), color, Math.max(0, Math.floor(Number(x.min))) || 5]);
+      });
+      if (rows.length) {
+        const sh = ss.getSheetByName(ST_CODES);
+        const start = Math.max(sh.getLastRow(), 1) + 1;
+        sh.getRange(start, 1, rows.length, 1).setNumberFormat('@');
+        sh.getRange(start, 1, rows.length, 3).setValues(rows.map(r => r.slice(0, 3)));
+        sh.getRange(start, 6, rows.length, 1).setValues(rows.map(r => [r[3]]));
+      }
+      return Object.assign(stockData_(body.key), { ok: true, added: rows.length, skipped: skipped });
+    }
+    return { error: 'unknown op' };
+  } catch (err) {
+    log_('stock', '', 'Error: ' + err);
+    return { error: String(err.message || err) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// من القائمة: تجربة إن السكريبت شايف شيت المخزن
+function testStock() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    const d = stockRead_(stockSS_());
+    ui.alert('✅ شيت المخزن شغال.\n\nأكواد بالألوان: ' + d.items.length + '\nحركات: ' + d.moves.length + '\nألوان: ' + d.palette.length);
+  } catch (e) { ui.alert('❌ ' + e.message); }
+}
