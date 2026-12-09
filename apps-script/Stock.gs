@@ -6,7 +6,7 @@
  *
  * الصلاحيات (من تاب "المستخدمين" زي باقي التطبيق):
  *   مدير        → يشوف، يسجل وارد/صادر/جرد، يضيف أكواد، ويغير حد التنبيه
- *   مخزن        → يشوف ويسجل وارد/صادر/جرد
+ *   مخزن        → يشوف الكميات بس
  *   خدمة عملاء  → يشوف الكميات بس
  *
  * التطبيق بيكلم السكريبت كده:
@@ -31,7 +31,7 @@ function stKey_(code, color) { return String(code).trim() + ' ' + String(color).
 function stockCan_(u, what) {
   if (!u) return false;
   if (what === 'view') return true;
-  if (what === 'move') return u.role === 'admin' || u.role === 'wh';
+  if (what === 'move') return u.role === 'admin';   // التسجيل للمدير بس
   if (what === 'codes') return u.role === 'admin';
   return false;
 }

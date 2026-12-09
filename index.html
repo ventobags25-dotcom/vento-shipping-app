@@ -906,7 +906,7 @@ body[data-role=admin] .staffonly{display:none!important}
       <div class="field"><label for="m-n">ملاحظة (اختياري)</label><input type="text" id="m-n" placeholder="مثلاً: شحنة المصنع، مرتجع، أوردر…" autocomplete="off"></div>
       <p class="sub" id="m-after" style="font-weight:700"></p>
       <div class="row-btns"><button class="abtn pri" id="m-save">تسجيل</button><button class="abtn" id="close">قفل</button></div>
-      <div class="msg" id="m-msg"></div>` : `<p class="sub">التسجيل للمخزن والمدير بس — انت تقدر تشوف الكميات.</p><div class="row-btns"><button class="abtn" id="close">قفل</button></div>`}
+      <div class="msg" id="m-msg"></div>` : `<p class="sub">التسجيل للمدير بس — انت تقدر تشوف الكميات.</p><div class="row-btns"><button class="abtn" id="close">قفل</button></div>`}
       ${stCan('codes') ? `<h3 class="sect" style="margin-top:16px">حد التنبيه</h3>
       <div style="display:flex;gap:8px;align-items:flex-end"><div class="field" style="flex:1;margin:0"><label for="m-min">لما الرصيد يوصل لكام يبقا "ناقص"؟</label><input type="number" id="m-min" inputmode="numeric" min="0" value="${it.min || 0}"></div><button class="abtn" id="m-min-save" style="flex:none">حفظ</button></div>
       <div class="seg" id="m-min-scope" style="display:flex;margin-top:8px"><button data-s="code" aria-pressed="true" style="flex:1">كل ألوان ${esc(it.code)}</button><button data-s="v" style="flex:1">اللون ده بس</button></div>
