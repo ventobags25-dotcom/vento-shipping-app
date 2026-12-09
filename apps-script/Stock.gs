@@ -5,18 +5,20 @@
  * بيقرا ويكتب في شيت منفصل اسمه "Vento · المخزن" (مش شيت الشهر).
  *
  * الصلاحيات (من تاب "المستخدمين" زي باقي التطبيق):
- *   مدير        → يشوف، يسجل وارد/صادر/جرد، ويضيف أكواد
+ *   مدير        → يشوف، يسجل وارد/صادر/جرد، يضيف أكواد، ويغير حد التنبيه
  *   مخزن        → يشوف ويسجل وارد/صادر/جرد
  *   خدمة عملاء  → يشوف الكميات بس
  *
  * التطبيق بيكلم السكريبت كده:
  *   GET  <WEBAPP_URL>?api=stock&key=<كود الشخص>            → البيانات
- *   POST <WEBAPP_URL>?api=stock   body: {key, op, ...}      → تسجيل حركة / إضافة أكواد
+ *   POST <WEBAPP_URL>?api=stock   body: {key, op, ...}      → تسجيل حركة / إضافة أكواد / حد التنبيه
  */
 
 const STOCK_FILE_DEFAULT = '1oxHgEGF1ThkB7rYZt--XwB1o3lxChf1zQn2ckUs__PI';
 const ST_CODES = 'الأكواد', ST_MOVES = 'الحركة', ST_PAL = 'الألوان';
 const ST_TYPES = ['وارد', 'صادر', 'جرد'];
+// ألوان AOLONG و Himawari مكتوبة برقم الشباك (1# أو 04#) ومش محتاجة تبقا في صفحة الألوان
+const ST_NUM_COLOR = /^\d+#$/;
 
 function stockSS_() {
   const id = String(getSetting_('STOCK_FILE_ID') || '').trim() || STOCK_FILE_DEFAULT;
@@ -47,11 +49,11 @@ function stockRead_(ss) {
 
   const items = [], byV = {};
   const cs = ss.getSheetByName(ST_CODES);
-  if (cs && cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, 4).getDisplayValues().forEach((r, i) => {
+  if (cs && cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, 5).getDisplayValues().forEach((r, i) => {
     const code = String(r[0]).trim(); if (!code) return;
     const color = String(r[2]).trim(), p = pal[color] || {};
     const v = stKey_(code, color);
-    const it = { row: i + 2, code: code, name: String(r[1]).trim(), color: color, hex: p.hex || '', v: v, min: Number(r[3]) || 0, qty: 0 };
+    const it = { row: i + 2, code: code, name: String(r[1]).trim(), color: color, hex: p.hex || '', v: v, min: Number(r[3]) || 0, qty: 0, brand: String(r[4]).trim() };
     items.push(it); byV[v] = it;
   });
 
@@ -118,18 +120,30 @@ function stockPost_(e) {
       (Array.isArray(body.items) ? body.items : []).slice(0, 300).forEach(x => {
         const code = String(x.code || '').trim(), color = String(x.color || '').trim();
         if (!code || !color) return;
-        if (!names[color]) { skipped.push(code + ' ' + color + ' (لون مش في صفحة الألوان)'); return; }
+        if (!names[color] && !ST_NUM_COLOR.test(color)) { skipped.push(code + ' ' + color + ' (لون مش في صفحة الألوان)'); return; }
         if (have[code + '|' + color]) { skipped.push(code + ' ' + color + ' (موجود)'); return; }
         have[code + '|' + color] = 1;
-        rows.push([code, String(x.name || '').trim(), color, Math.max(0, Math.floor(Number(x.min))) || 5]);
+        rows.push([code, String(x.name || '').trim(), color, Math.max(0, Math.floor(Number(x.min))) || 5, String(x.brand || '').trim()]);
       });
       if (rows.length) {
         const sh = ss.getSheetByName(ST_CODES);
         const start = Math.max(sh.getLastRow(), 1) + 1;
         sh.getRange(start, 1, rows.length, 1).setNumberFormat('@');
-        sh.getRange(start, 1, rows.length, 4).setValues(rows);
+        sh.getRange(start, 1, rows.length, 5).setValues(rows);
       }
       return Object.assign(stockData_(body.key), { ok: true, added: rows.length, skipped: skipped });
+    }
+    if (body.op === 'setMin') {
+      if (!stockCan_(u, 'codes')) return { error: 'تغيير حد التنبيه للمدير بس' };
+      const min = Math.floor(Number(body.min));
+      if (!(min >= 0)) return { error: 'اكتب رقم صحيح' };
+      const d = stockRead_(ss);
+      const v = String(body.v || '').trim(), code = String(body.code || '').trim();
+      const hit = d.items.filter(it => v ? it.v === v : (code && it.code === code));
+      if (!hit.length) return { error: 'الكود ده مش موجود في الشيت' };
+      const sh = ss.getSheetByName(ST_CODES);
+      hit.forEach(it => sh.getRange(it.row, 4).setValue(min));
+      return Object.assign(stockData_(body.key), { ok: true, changed: hit.length });
     }
     return { error: 'unknown op' };
   } catch (err) {
