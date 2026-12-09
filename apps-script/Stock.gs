@@ -23,6 +23,9 @@ function stockSS_() {
   return SpreadsheetApp.openById(id);
 }
 
+// الكود + اللون = صنف واحد (مثلاً: 2403 Black)
+function stKey_(code, color) { return String(code).trim() + ' ' + String(color).trim(); }
+
 function stockCan_(u, what) {
   if (!u) return false;
   if (what === 'view') return true;
@@ -36,32 +39,33 @@ function stockCan_(u, what) {
 function stockRead_(ss) {
   const pal = {}, palList = [];
   const ps = ss.getSheetByName(ST_PAL);
-  if (ps && ps.getLastRow() > 1) ps.getRange(2, 1, ps.getLastRow() - 1, 3).getDisplayValues().forEach(r => {
+  if (ps && ps.getLastRow() > 1) ps.getRange(2, 1, ps.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
     const n = String(r[0]).trim(); if (!n) return;
-    pal[n] = { code: String(r[1]).trim(), hex: String(r[2]).trim() };
-    palList.push({ name: n, code: pal[n].code, hex: pal[n].hex });
+    pal[n] = { hex: String(r[1]).trim() };
+    palList.push({ name: n, hex: pal[n].hex });
   });
 
   const items = [], byV = {};
   const cs = ss.getSheetByName(ST_CODES);
-  if (cs && cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, 6).getDisplayValues().forEach((r, i) => {
+  if (cs && cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, 4).getDisplayValues().forEach((r, i) => {
     const code = String(r[0]).trim(); if (!code) return;
     const color = String(r[2]).trim(), p = pal[color] || {};
-    const v = String(r[4]).trim() || (code + (p.code ? '-' + p.code : ''));
-    const it = { row: i + 2, code: code, name: String(r[1]).trim(), color: color, ccode: p.code || '', hex: p.hex || '', v: v, min: Number(r[5]) || 0, qty: 0 };
+    const v = stKey_(code, color);
+    const it = { row: i + 2, code: code, name: String(r[1]).trim(), color: color, hex: p.hex || '', v: v, min: Number(r[3]) || 0, qty: 0 };
     items.push(it); byV[v] = it;
   });
 
   const moves = [];
   const ms = ss.getSheetByName(ST_MOVES);
   if (ms && ms.getLastRow() > 1) {
-    const vals = ms.getRange(2, 1, ms.getLastRow() - 1, 7).getValues();
+    const vals = ms.getRange(2, 1, ms.getLastRow() - 1, 8).getValues();
     const bal = {};
     vals.forEach(r => {
-      const v = String(r[1]).trim(), t = String(r[2]).trim(), q = Number(r[3]) || 0;
-      if (!v || ST_TYPES.indexOf(t) === -1) return;
+      const code = String(r[1]).trim(), t = String(r[3]).trim(), q = Number(r[4]) || 0;
+      if (!code || ST_TYPES.indexOf(t) === -1) return;
+      const v = stKey_(code, r[2]);
       bal[v] = t === 'جرد' ? q : (bal[v] || 0) + (t === 'وارد' ? q : -q);
-      moves.push({ at: r[0] instanceof Date ? r[0].toISOString() : '', v: v, type: t, qty: q, after: bal[v], by: String(r[5] || ''), note: String(r[6] || '') });
+      moves.push({ at: r[0] instanceof Date ? r[0].toISOString() : '', v: v, type: t, qty: q, after: bal[v], by: String(r[6] || ''), note: String(r[7] || '') });
     });
     Object.keys(bal).forEach(v => { if (byV[v]) byV[v].qty = bal[v]; });
   }
@@ -102,7 +106,7 @@ function stockPost_(e) {
       const after = type === 'جرد' ? qty : it.qty + (type === 'وارد' ? qty : -qty);
       if (after < 0) return { error: 'الكمية أكبر من الرصيد (' + it.qty + ')' };
       const note = String(body.note || '').slice(0, 200);
-      ss.getSheetByName(ST_MOVES).appendRow([new Date(), it.v, type, qty, after, u.name, note]);
+      ss.getSheetByName(ST_MOVES).appendRow([new Date(), it.code, it.color, type, qty, after, u.name, note]);
       return Object.assign(stockData_(body.key), { ok: true, done: { v: it.v, after: after } });
     }
     if (body.op === 'addCodes') {
@@ -123,8 +127,7 @@ function stockPost_(e) {
         const sh = ss.getSheetByName(ST_CODES);
         const start = Math.max(sh.getLastRow(), 1) + 1;
         sh.getRange(start, 1, rows.length, 1).setNumberFormat('@');
-        sh.getRange(start, 1, rows.length, 3).setValues(rows.map(r => r.slice(0, 3)));
-        sh.getRange(start, 6, rows.length, 1).setValues(rows.map(r => [r[3]]));
+        sh.getRange(start, 1, rows.length, 4).setValues(rows);
       }
       return Object.assign(stockData_(body.key), { ok: true, added: rows.length, skipped: skipped });
     }

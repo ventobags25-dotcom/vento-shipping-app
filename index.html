@@ -324,7 +324,7 @@ body[data-role=admin] .staffonly{display:none!important}
       <div class="row-btns"><button class="abtn pri" id="a-save">إضافة</button></div>
       <div class="msg" id="a-msg"></div>
       <h2 style="margin-top:18px">إضافة كذا كود مرة واحدة</h2>
-      <p class="sub">كل سطر: <b>الكود | اسم المنتج | الألوان</b> — مثال: <span dir="ltr">2403 | Kipling Handbag | أسود، بيج، كحلي</span></p>
+      <p class="sub">كل سطر: <b>الكود | اسم المنتج | الألوان</b> — مثال: <span dir="ltr">2403 | Kipling Handbag | Black, Beige, Dark Blue</span></p>
       <div class="field"><textarea id="a-bulk" rows="4" dir="auto"></textarea></div>
       <div class="row-btns"><button class="abtn" id="a-bulk-save">إضافة الكل</button></div>
       <div class="msg" id="a-bulk-msg"></div>
@@ -853,7 +853,7 @@ body[data-role=admin] .staffonly{display:none!important}
     $('#slist').innerHTML = groups.size ? [...groups].map(([code, arr]) => {
       const tot = items.filter(i => i.code === code).reduce((a, i) => a + Math.max(0, i.qty), 0);
       return `<div class="card"><div class="ph"><b>${esc(arr[0].name || '—')}</b><span style="display:flex;gap:6px;align-items:center;flex:none"><small style="color:var(--muted)"><span class="num">${fmt(tot)}</span> قطعة</small><span class="code num" dir="ltr">${esc(code)}</span></span></div>
-        <div class="cc">${arr.map(i => `<button class="cchip ${stState(i)}" data-v="${esc(i.v)}"><span class="cdot" style="background:${stHex(i.hex)}"></span><span class="t"><b>${esc(i.color || '—')}</b><small class="num" dir="ltr">${esc(i.v)}</small></span><span class="q num">${fmt(i.qty)}</span></button>`).join('')}</div></div>`;
+        <div class="cc">${arr.map(i => `<button class="cchip ${stState(i)}" data-v="${esc(i.v)}"><span class="cdot" style="background:${stHex(i.hex)}"></span><span class="t"><b dir="ltr" style="text-align:start">${esc(i.color || '—')}</b><small class="num" dir="ltr">${esc(i.code)}</small></span><span class="q num">${fmt(i.qty)}</span></button>`).join('')}</div></div>`;
     }).join('') : `<div class="card"><p class="empty">${items.length ? 'مفيش نتايج' : 'لسه مفيش أكواد'}</p></div>`;
 
     const byV = new Map(items.map(i => [i.v, i]));
@@ -946,15 +946,15 @@ body[data-role=admin] .staffonly{display:none!important}
 
   // عرض تجريبي للمخزن (لما مفيش رابط شيت)
   function stockSample(){
-    const palette = [['أسود','BLK','#151515'],['بيج','BGE','#d9c4a3'],['كحلي','NVY','#1b2a4a'],['وردي','PNK','#e8a3b5'],['أخضر','GRN','#2e7d4f'],['زيتي','OLV','#5a6b2f'],['لبني','BBL','#9cc9ea'],['رمادي','GRY','#8a8d91']].map(p => ({ name: p[0], code: p[1], hex: p[2] }));
+    const palette = [['Black','#151515'],['Beige','#d9c4a3'],['Dark Blue','#1b2a4a'],['Pink','#e8a3b5'],['Green','#2e7d4f'],['Olive','#5a6b2f'],['Baby blue','#9cc9ea'],['Gray','#8a8d91']].map(p => ({ name: p[0], hex: p[1] }));
     const P = {}; palette.forEach(p => P[p.name] = p);
     const items = [];
-    [['2403','Elegant Handbag Kipling',['أسود','وردي','أخضر','كحلي','لبني']],['0164','Compact Sling Crossbody',['أخضر','أسود','بيج','زيتي','كحلي']],['2612','Backpack Kipling',['وردي','كحلي','رمادي','أسود']]]
-      .forEach(([code, name, cols]) => cols.forEach(c => items.push({ code, name, color: c, ccode: P[c].code, hex: P[c].hex, v: code + '-' + P[c].code, min: 5, qty: 0 })));
+    [['2403','Elegant Handbag Kipling',['Black','Pink','Green','Dark Blue','Baby blue']],['0164','Compact Sling Crossbody',['Green','Black','Beige','Olive','Dark Blue']],['2612','Backpack Kipling',['Pink','Dark Blue','Gray','Black']]]
+      .forEach(([code, name, cols]) => cols.forEach(c => items.push({ code, name, color: c, hex: P[c].hex, v: code + ' ' + c, min: 5, qty: 0 })));
     const qs = [24, 3, 11, 0, 8, 15, 9, 2, 30, 6, 12, 0, 18, 4];
     items.forEach((it, i) => it.qty = qs[i % qs.length]);
     const now = Date.now();
-    const moves = [['2403-BLK','صادر',2,24,'أوردر'],['0164-BGE','وارد',20,30,'شحنة المصنع'],['2612-PNK','جرد',12,12,''],['2403-PNK','صادر',1,3,'']]
+    const moves = [['2403 Black','صادر',2,24,'أوردر'],['0164 Beige','وارد',20,30,'شحنة المصنع'],['2612 Pink','جرد',12,12,''],['2403 Pink','صادر',1,3,'']]
       .map((m, i) => ({ at: new Date(now - (i + 1) * 3.7e6).toISOString(), v: m[0], type: m[1], qty: m[2], after: m[3], by: i % 2 ? 'المخزن' : 'المدير', note: m[4] }));
     return { user: { name: '', role: 'admin' }, can: { move: true, codes: true }, palette, items, moves };
   }
@@ -973,7 +973,7 @@ body[data-role=admin] .staffonly{display:none!important}
       const p = d.palette.find(p => p.name === x.color);
       if (!p) { skipped.push(x.code + ' ' + x.color + ' (لون مش في صفحة الألوان)'); return; }
       if (d.items.some(i => i.code === x.code && i.color === x.color)) { skipped.push(x.code + ' ' + x.color + ' (موجود)'); return; }
-      d.items.push({ code: x.code, name: x.name, color: x.color, ccode: p.code, hex: p.hex, v: x.code + '-' + p.code, min: +x.min || 5, qty: 0 }); added++;
+      d.items.push({ code: x.code, name: x.name, color: x.color, hex: p.hex, v: x.code + ' ' + x.color, min: +x.min || 5, qty: 0 }); added++;
     });
     stockOn(d); return { ok: true, added, skipped };
   }
