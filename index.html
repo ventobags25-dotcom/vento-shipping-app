@@ -63,7 +63,7 @@ main{padding:14px 14px calc(var(--nav-h) + var(--sab) + 20px);max-width:760px;ma
 .seg{display:inline-flex;background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:3px;flex:none}
 .seg button{border:0;background:transparent;color:var(--text-2);font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:8px;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--text);color:var(--surface)}
-select,input[type=text],input[type=search],input[type=url]{font:inherit;font-size:14px;font-weight:600;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:8px 11px;width:100%}
+select,textarea,input[type=text],input[type=search],input[type=url],input[type=number]{font:inherit;font-size:14px;font-weight:600;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:8px 11px;width:100%}
 .filters select{width:auto;font-size:12.5px;padding:7px 10px;flex:none}
 
 /* cards */
@@ -187,6 +187,28 @@ body[data-role=admin] .staffonly{display:none!important}
 .alert b{display:block;font-size:14px}.alert small{display:block;color:var(--text-2);font-size:12px}
 .alert>span:nth-child(2){flex:1}.alert .ar{font-size:22px;color:var(--muted)}
 @media (min-width:640px){.grid.k4{grid-template-columns:repeat(4,1fr)}}
+
+/* المخزن */
+.k3{grid-template-columns:repeat(3,1fr)!important}
+.k3 .kpi .v{font-size:20px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.ph b{font-size:14px;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph .code{font-size:12px;font-weight:800;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:1px 8px;flex:none}
+.cc{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:7px}
+.cchip{display:flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:7px 9px;cursor:pointer;min-width:0;text-align:start;font:inherit;color:var(--text)}
+.cchip .t{display:flex;flex-direction:column;min-width:0;flex:1}
+.cchip .t b{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cchip .t small{font-size:10.5px;color:var(--muted)}
+.cchip .q{font-size:16px;font-weight:800}
+.cchip.low{border-color:#f0b4b4;background:var(--crit-bg)}
+.cchip.zero{border-color:var(--critical);background:var(--crit-bg)}
+.cchip.low .q,.cchip.zero .q{color:var(--critical)}
+.cdot{width:16px;height:16px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.15);display:inline-block;vertical-align:middle}
+.cnum{width:24px;height:24px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;background:var(--text);color:var(--surface);font-size:11px;font-weight:800;vertical-align:middle;font-variant-numeric:tabular-nums}
+.bchips .chip{padding:7px 14px;font-size:13px;text-align:center}
+.bchips .chip small{display:block;font-size:10.5px;font-weight:600;opacity:.75}
+.pal{display:flex;flex-wrap:wrap;gap:6px}
+.pal .chip{display:inline-flex;align-items:center;gap:6px}
 </style>
 </head>
 <body data-role="admin">
@@ -285,6 +307,35 @@ body[data-role=admin] .staffonly{display:none!important}
     <div class="card adminonly"><h2>أكتر أوردرات خسرت في الشحن</h2><p class="sub">مصاريف بوسطة أكتر من الشحن اللي العميل دفعه</p><ul class="list" id="over"></ul></div>
   </section>
 
+  <!-- ===== المخزن ===== -->
+  <section data-view="stock" hidden>
+    <div class="banner" id="serr" hidden></div>
+    <div class="chips bchips" id="sbrands" style="padding:0 0 10px"></div>
+    <div class="grid k3" id="skpi"></div>
+    <div class="search">
+      <input type="search" id="sq" placeholder="ابحث بالكود أو اسم المنتج أو اللون" autocomplete="off">
+      <div class="chips" id="schips"></div>
+    </div>
+    <div id="slist"></div>
+    <h3 class="sect">آخر الحركات</h3>
+    <div class="card"><ul class="list" id="smoves"></ul></div>
+    <div class="card adminonly" id="sadd">
+      <h2>إضافة كود جديد</h2><p class="sub">اكتب الكود واسم المنتج واختار ألوانه</p>
+      <div class="field"><label for="a-code">الكود</label><input type="text" id="a-code" dir="ltr" placeholder="2403" autocomplete="off"></div>
+      <div class="field"><label for="a-name">اسم المنتج</label><input type="text" id="a-name" placeholder="شنطة كروس" autocomplete="off"></div>
+      <div class="field"><label for="a-brand">الماركة</label><input type="text" id="a-brand" list="a-brands" dir="ltr" placeholder="Kipling" autocomplete="off"><datalist id="a-brands"></datalist></div>
+      <div class="field"><label>الألوان</label><div class="pal" id="a-pal"></div><small>لـ AOLONG و Himawari اكتب أرقام الشبابيك في "إضافة كذا كود" تحت (مثال: 1#, 2#, 3#)</small></div>
+      <div class="field"><label for="a-min">حد التنبيه (لما الرصيد يوصل له يبقا ناقص)</label><input type="number" id="a-min" inputmode="numeric" min="0" value="5"></div>
+      <div class="row-btns"><button class="abtn pri" id="a-save">إضافة</button></div>
+      <div class="msg" id="a-msg"></div>
+      <h2 style="margin-top:18px">إضافة كذا كود مرة واحدة</h2>
+      <p class="sub">كل سطر: <b>الكود | اسم المنتج | الألوان | الماركة</b> — مثال: <span dir="ltr">5043 | AOLONG Mini Crossbody | 1#, 2#, 3# | AOLONG</span></p>
+      <div class="field"><textarea id="a-bulk" rows="4" dir="auto"></textarea></div>
+      <div class="row-btns"><button class="abtn" id="a-bulk-save">إضافة الكل</button></div>
+      <div class="msg" id="a-bulk-msg"></div>
+    </div>
+  </section>
+
   <!-- ===== الإعدادات ===== -->
   <section data-view="settings" hidden>
     <div class="card adminonly">
@@ -304,7 +355,7 @@ body[data-role=admin] .staffonly{display:none!important}
       <p class="sub" style="margin:6px 0 10px">أندرويد: من قايمة Chrome (⋮) اختار <b>"تثبيت التطبيق"</b> أو <b>"إضافة للشاشة الرئيسية"</b>.<br>آيفون: من Safari دوس على زرار المشاركة ⬆️ واختار <b>"إضافة إلى الشاشة الرئيسية"</b>.</p>
       <button class="abtn pri" id="install" hidden>تثبيت التطبيق دلوقتي</button>
     </div>
-    <p style="text-align:center;color:var(--muted);font-size:12px">بيتحدث تلقائياً كل 20 ثانية وانت فاتح التطبيق · v1.2</p>
+    <p style="text-align:center;color:var(--muted);font-size:12px">بيتحدث تلقائياً كل 20 ثانية وانت فاتح التطبيق · v1.3</p>
   </section>
 </main>
 
@@ -312,6 +363,7 @@ body[data-role=admin] .staffonly{display:none!important}
   <button data-go="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>الرئيسية</button>
   <button data-go="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>الأوردرات</button>
   <button data-go="cities" class="nowh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>المحافظات</button>
+  <button data-go="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-5 9 5v11H3z"/><path d="M8 20v-7h8v7M8 16h8"/></svg>المخزن</button>
   <button data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>الإعدادات</button>
 </nav>
 
@@ -358,6 +410,7 @@ body[data-role=admin] .staffonly{display:none!important}
     $$('nav.tabs button').forEach(b => b.dataset.go === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     scrollTo(0, 0);
     if (v === 'home') renderTrend(filtered(state.days, state.city));
+    if (v === 'stock') stockLoad();
   }
   $$('nav.tabs button').forEach(b => b.onclick = () => go(b.dataset.go));
   $('#banner-b').onclick = () => go('settings');
@@ -400,7 +453,7 @@ body[data-role=admin] .staffonly{display:none!important}
   }
   $('#q').addEventListener('input', e => { state.q = e.target.value.trim(); state.limit = 60; renderOrders(); });
   $('#omore').onclick = () => { state.limit += 60; renderOrders(); };
-  $('#refresh').onclick = () => load(true);
+  $('#refresh').onclick = () => { load(true); if (state.view === 'stock') stockLoad(true); };
 
   function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1800); }
   function banner(t, btn = true){ $('#banner').hidden = !t; $('#banner-t').textContent = t || ''; $('#banner-b').hidden = !btn; }
@@ -737,10 +790,234 @@ body[data-role=admin] .staffonly{display:none!important}
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   // ---------- auto refresh ----------
-  setInterval(() => { if (document.visibilityState === 'visible' && MODE !== 'demo') load(); }, 20000);
+  setInterval(() => { if (document.visibilityState === 'visible' && MODE !== 'demo') { load(); if (state.view === 'stock') stockLoad(); } }, 20000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && MODE !== 'demo') load(); });
   addEventListener('online', () => load());
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => state.view === 'home' && renderTrend(filtered(state.days, state.city)), 150); });
+
+  // ---------- المخزن (الأكواد بالألوان) ----------
+  const STK = { d: null, q: '', f: 'all', b: 'all', busy: false, pick: new Set(), demo: null };
+  const stockUrl = () => API + (API.includes('?') ? '&' : '?') + 'api=stock';
+  const stCan = k => !!(STK.d && STK.d.can && STK.d.can[k]);
+  const stState = it => it.qty <= 0 ? 'zero' : it.qty <= it.min ? 'low' : '';
+  const stHex = h => /^#[0-9a-f]{3,8}$/i.test(String(h || '').trim()) ? String(h).trim() : '#ccc';
+  // لون بالشباك (1# / 04#) → دايرة فيها الرقم، غير كده → نقطة باللون
+  const stDot = (it, sz) => { const m = /^0*(\d+)#$/.exec(String((it && it.color) || '').trim());
+    return m ? `<span class="cnum"${sz ? ` style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .45)}px"` : ''}>${m[1]}</span>`
+             : `<span class="cdot" style="background:${stHex(it && it.hex)}${sz ? `;width:${sz}px;height:${sz}px` : ''}"></span>`; };
+
+  async function stockLoad(manual){
+    if (STK.busy) return; STK.busy = true;
+    try {
+      if (!API) { if (!STK.demo) STK.demo = stockSample(); stockOn(STK.demo); return; }
+      const res = await fetch(stockUrl() + '&key=' + encodeURIComponent(KEY) + '&t=' + Date.now(), { cache: 'no-store', redirect: 'follow' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      let d; try { d = await res.json(); } catch (e) { throw new Error('السكريبت لسه متحدّثش بجزء المخزن'); }
+      if (d.error) throw new Error(d.error === 'unauthorized' ? 'الكود بتاعك مش متسجل' : d.error);
+      if (!Array.isArray(d.items)) throw new Error('السكريبت لسه متحدّثش بجزء المخزن');
+      try { LS.set('stock', JSON.stringify(d)); } catch (e) {}
+      stockOn(d);
+      if (manual) toast('المخزن اتحدّث ✓');
+    } catch (err) {
+      const c = LS.get('stock', '');
+      if (c && !STK.d) { try { stockOn(JSON.parse(c)); } catch (e) {} }
+      $('#serr').hidden = false; $('#serr').textContent = 'مقدرناش نحمّل المخزن: ' + err.message + (STK.d ? ' · بنعرض آخر بيانات اتحمّلت' : '');
+    } finally { STK.busy = false; }
+  }
+
+  async function stockPost(body){
+    if (!API) return stockDemoPost(body);
+    const res = await fetch(stockUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: KEY }, body)), redirect: 'follow' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    if (d.error) throw new Error(d.error);
+    stockOn(d);
+    return d;
+  }
+
+  function stockOn(d){
+    STK.d = d; $('#serr').hidden = true;
+    if (d.user && API) { USER = d.user; if (!['admin','cs','wh'].includes(USER.role)) USER.role = 'cs'; document.body.dataset.role = USER.role; }
+    renderStock();
+  }
+
+  function renderStock(){
+    const d = STK.d; if (!d) { $('#slist').innerHTML = '<div class="card"><p class="empty">جاري التحميل…</p></div>'; return; }
+    const all = d.items || [];
+    const brands = [...new Set(all.map(i => i.brand).filter(Boolean))];
+    if (STK.b !== 'all' && !brands.includes(STK.b)) STK.b = 'all';
+    const bsum = b => all.filter(i => b === 'all' || i.brand === b).reduce((a, i) => a + Math.max(0, i.qty), 0);
+    $('#sbrands').hidden = !brands.length;
+    $('#sbrands').innerHTML = [['all', 'كل الماركات'], ...brands.map(b => [b, b])].map(([k, l]) =>
+      `<button class="chip" data-b="${esc(k)}" aria-pressed="${STK.b === k}">${esc(l)}<small><span class="num">${fmt(bsum(k))}</span> قطعة</small></button>`).join('');
+    const items = STK.b === 'all' ? all : all.filter(i => i.brand === STK.b);
+    const codes = new Set(items.map(i => i.code));
+    const pieces = items.reduce((a, i) => a + Math.max(0, i.qty), 0);
+    const low = items.filter(i => stState(i) === 'low').length, zero = items.filter(i => stState(i) === 'zero').length;
+    $('#skpi').innerHTML =
+      `<div class="card kpi"><div class="l">المنتجات</div><div class="v num">${fmt(codes.size)}</div><div class="f"><span class="num">${fmt(items.length)}</span> لون</div></div>
+       <div class="card kpi"><div class="l">القطع</div><div class="v num">${fmt(pieces)}</div><div class="f">في المخزن</div></div>
+       <div class="card kpi"><div class="l">محتاج متابعة</div><div class="v num" style="color:${low + zero ? 'var(--critical)' : 'inherit'}">${fmt(low + zero)}</div><div class="f"><span class="num">${zero}</span> خلص · <span class="num">${low}</span> ناقص</div></div>`;
+    const ch = [['all', 'الكل', items.length], ['low', 'ناقص', low], ['zero', 'خلص', zero]];
+    $('#schips').innerHTML = ch.map(c => `<button class="chip" data-f="${c[0]}" aria-pressed="${STK.f === c[0]}">${c[1]}<span class="c num">${c[2]}</span></button>`).join('');
+
+    const q = STK.q.toLowerCase();
+    const shown = items.filter(i => (STK.f === 'all' || stState(i) === STK.f) &&
+      (!q || [i.code, i.name, i.color, i.v].some(x => String(x || '').toLowerCase().includes(q))));
+    const groups = new Map();
+    shown.forEach(i => { if (!groups.has(i.code)) groups.set(i.code, []); groups.get(i.code).push(i); });
+    $('#slist').innerHTML = groups.size ? [...groups].map(([code, arr]) => {
+      const tot = items.filter(i => i.code === code).reduce((a, i) => a + Math.max(0, i.qty), 0);
+      return `<div class="card"><div class="ph"><b>${esc(arr[0].name || '—')}</b><span style="display:flex;gap:6px;align-items:center;flex:none"><small style="color:var(--muted)"><span class="num">${fmt(tot)}</span> قطعة</small><span class="code num" dir="ltr">${esc(code)}</span></span></div>
+        <div class="cc">${arr.map(i => `<button class="cchip ${stState(i)}" data-v="${esc(i.v)}">${stDot(i)}<span class="t"><b dir="ltr" style="text-align:start">${esc(i.color || '—')}</b><small class="num" dir="ltr">${esc(i.code)}</small></span><span class="q num">${fmt(i.qty)}</span></button>`).join('')}</div></div>`;
+    }).join('') : `<div class="card"><p class="empty">${items.length ? 'مفيش نتايج' : 'لسه مفيش أكواد'}</p></div>`;
+
+    const byV = new Map(all.map(i => [i.v, i]));
+    const mv = (d.moves || []).filter(m => STK.b === 'all' || (byV.get(m.v) || {}).brand === STK.b).slice(0, 40);
+    $('#smoves').innerHTML = mv.length ? mv.map(m => {
+      const it = byV.get(m.v) || {}, sign = m.type === 'وارد' ? '+' : m.type === 'صادر' ? '−' : '=';
+      const cls = m.type === 'وارد' ? 'ok' : m.type === 'صادر' ? 'bad' : 'open';
+      const t = m.at ? new Date(m.at).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+      return `<li data-v="${esc(m.v)}"><div class="who"><b>${stDot(it, 18)} <span class="num" dir="ltr">${esc(m.v)}</span> ${esc(it.name ? '· ' + it.name : '')}</b><small>${esc(m.by || '')}${t ? ' · ' + t : ''}${m.note ? ' · ' + esc(m.note) : ''}</small></div>
+        <div class="end"><span class="pill ${cls}">${m.type} <span class="num">${sign}${fmt(m.qty)}</span></span><small>الرصيد <span class="num">${fmt(m.after)}</span></small></div></li>`;
+    }).join('') : '<li class="empty">لسه مفيش حركات</li>';
+
+    const pal = d.palette || [];
+    $('#a-brands').innerHTML = brands.map(x => `<option value="${esc(x)}">`).join('');
+    $('#a-pal').innerHTML = pal.map(p => `<button class="chip" data-c="${esc(p.name)}" aria-pressed="${STK.pick.has(p.name)}"><span class="cdot" style="background:${stHex(p.hex)};width:13px;height:13px"></span>${esc(p.name)}</button>`).join('');
+  }
+
+  $('#sq').addEventListener('input', e => { STK.q = e.target.value.trim(); renderStock(); });
+  $('#sbrands').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; STK.b = b.dataset.b; renderStock(); });
+  $('#schips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; STK.f = b.dataset.f; renderStock(); });
+  $('#slist').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) openMove(b.dataset.v); });
+  $('#smoves').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) openMove(b.dataset.v); });
+  $('#a-pal').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; STK.pick.has(c) ? STK.pick.delete(c) : STK.pick.add(c); b.setAttribute('aria-pressed', STK.pick.has(c)); });
+
+  function openMove(v){
+    const it = (STK.d.items || []).find(i => i.v === v); if (!it) return;
+    const can = stCan('move');
+    const hist = (STK.d.moves || []).filter(m => m.v === v).slice(0, 6);
+    $('#sheet').innerHTML = `<div class="grab"></div>
+      <h2 style="display:flex;align-items:center;gap:8px;margin:0 0 2px;font-size:17px">${stDot(it, 24)}${esc(it.name || it.code)} · ${esc(it.color)}</h2>
+      <p class="sub" style="margin:0 0 14px"><span class="num" dir="ltr">${esc(it.v)}</span> · الرصيد دلوقتي <b class="num" style="font-size:15px;color:var(--text)">${fmt(it.qty)}</b> · حد التنبيه <span class="num" id="m-minv">${fmt(it.min || 0)}</span></p>
+      ${can ? `<div class="seg" id="m-type" style="display:flex;margin-bottom:12px"><button data-t="وارد" aria-pressed="true" style="flex:1">وارد +</button><button data-t="صادر" style="flex:1">صادر −</button><button data-t="جرد" style="flex:1">جرد =</button></div>
+      <div class="field"><label for="m-q" id="m-ql">الكمية اللي دخلت</label><input type="number" id="m-q" inputmode="numeric" min="0" placeholder="0"></div>
+      <div class="field"><label for="m-n">ملاحظة (اختياري)</label><input type="text" id="m-n" placeholder="مثلاً: شحنة المصنع، مرتجع، أوردر…" autocomplete="off"></div>
+      <p class="sub" id="m-after" style="font-weight:700"></p>
+      <div class="row-btns"><button class="abtn pri" id="m-save">تسجيل</button><button class="abtn" id="close">قفل</button></div>
+      <div class="msg" id="m-msg"></div>` : `<p class="sub">التسجيل للمخزن والمدير بس — انت تقدر تشوف الكميات.</p><div class="row-btns"><button class="abtn" id="close">قفل</button></div>`}
+      ${stCan('codes') ? `<h3 class="sect" style="margin-top:16px">حد التنبيه</h3>
+      <div style="display:flex;gap:8px;align-items:flex-end"><div class="field" style="flex:1;margin:0"><label for="m-min">لما الرصيد يوصل لكام يبقا "ناقص"؟</label><input type="number" id="m-min" inputmode="numeric" min="0" value="${it.min || 0}"></div><button class="abtn" id="m-min-save" style="flex:none">حفظ</button></div>
+      <div class="seg" id="m-min-scope" style="display:flex;margin-top:8px"><button data-s="code" aria-pressed="true" style="flex:1">كل ألوان ${esc(it.code)}</button><button data-s="v" style="flex:1">اللون ده بس</button></div>
+      <div class="msg" id="m-min-msg"></div>` : ''}
+      ${hist.length ? `<h3 class="sect" style="margin-top:16px">آخر حركات اللون ده</h3><ul class="list">${hist.map(m => `<li style="cursor:default"><div class="who"><b>${m.type} <span class="num">${fmt(m.qty)}</span></b><small>${esc(m.by || '')}${m.at ? ' · ' + new Date(m.at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) : ''}${m.note ? ' · ' + esc(m.note) : ''}</small></div><div class="end"><small>الرصيد <span class="num">${fmt(m.after)}</span></small></div></li>`).join('')}</ul>` : ''}`;
+    $('#close').onclick = closeSheet;
+    if (stCan('codes')) {
+      let scope = 'code';
+      $('#m-min-scope').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; scope = b.dataset.s; $$('#m-min-scope button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+      $('#m-min-save').onclick = async () => {
+        const raw = $('#m-min').value, n = Math.floor(+raw), msg = $('#m-min-msg');
+        if (raw === '' || !(n >= 0)) { msg.className = 'msg err'; msg.textContent = 'اكتب رقم'; return; }
+        $('#m-min-save').disabled = true; msg.className = 'msg'; msg.textContent = 'بنحفظ…';
+        try {
+          const r = await stockPost(scope === 'code' ? { op: 'setMin', code: it.code, min: n } : { op: 'setMin', v: it.v, min: n });
+          msg.className = 'msg ok'; msg.textContent = 'اتحفظ ✓ · ' + r.changed + ' لون'; $('#m-minv').textContent = fmt(n);
+        } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+        $('#m-min-save').disabled = false;
+      };
+    }
+    if (can) {
+      let type = 'وارد';
+      const labels = { 'وارد': 'الكمية اللي دخلت', 'صادر': 'الكمية اللي خرجت', 'جرد': 'العدد الفعلي على الرف' };
+      const upd = () => {
+        const q = Math.floor(+$('#m-q').value || 0);
+        const after = type === 'جرد' ? q : it.qty + (type === 'وارد' ? q : -q);
+        $('#m-ql').textContent = labels[type];
+        $('#m-after').innerHTML = $('#m-q').value === '' ? '' : 'الرصيد هيبقا: <span class="num" style="color:' + (after < 0 ? 'var(--critical)' : 'var(--text)') + '">' + fmt(after) + '</span>' + (after < 0 ? ' — أكبر من الموجود!' : '');
+      };
+      $('#m-type').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; type = b.dataset.t; $$('#m-type button').forEach(x => x.setAttribute('aria-pressed', x === b)); upd(); });
+      $('#m-q').addEventListener('input', upd);
+      $('#m-save').onclick = async () => {
+        const raw = $('#m-q').value, q = Math.floor(+raw), msg = $('#m-msg');
+        if (raw === '' || !(q >= 0) || (type !== 'جرد' && q === 0)) { msg.className = 'msg err'; msg.textContent = 'اكتب الكمية'; return; }
+        if (type !== 'جرد' && type === 'صادر' && q > it.qty) { msg.className = 'msg err'; msg.textContent = 'الكمية أكبر من الرصيد (' + it.qty + ')'; return; }
+        $('#m-save').disabled = true; msg.className = 'msg'; msg.textContent = 'بنسجل…';
+        try {
+          const r = await stockPost({ op: 'move', v: it.v, type, qty: q, note: $('#m-n').value.trim() });
+          closeSheet(); toast('اتسجل ✓ · ' + it.v + ' بقا ' + fmt(r.done ? r.done.after : 0));
+        } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; $('#m-save').disabled = false; }
+      };
+      setTimeout(() => $('#m-q').focus(), 250);
+    }
+    $('#scrim').classList.add('on'); $('#sheet').classList.add('on');
+    history.pushState({ sheet: 1 }, '');
+  }
+
+  async function addCodes(list, msgEl, done){
+    msgEl.className = 'msg'; msgEl.textContent = 'بنضيف…';
+    try {
+      const r = await stockPost({ op: 'addCodes', items: list });
+      msgEl.className = 'msg ' + (r.added ? 'ok' : 'err');
+      msgEl.textContent = (r.added ? 'اتضاف ' + r.added + ' لون ✓' : 'متضافش حاجة') + (r.skipped && r.skipped.length ? ' · اتساب: ' + r.skipped.join('، ') : '');
+      if (r.added && done) done();
+    } catch (err) { msgEl.className = 'msg err'; msgEl.textContent = err.message; }
+  }
+  $('#a-save').onclick = () => {
+    const code = $('#a-code').value.trim(), name = $('#a-name').value.trim(), min = $('#a-min').value, msg = $('#a-msg');
+    if (!code) { msg.className = 'msg err'; msg.textContent = 'اكتب الكود'; return; }
+    if (!STK.pick.size) { msg.className = 'msg err'; msg.textContent = 'اختار لون واحد على الأقل'; return; }
+    const brand = $('#a-brand').value.trim();
+    addCodes([...STK.pick].map(color => ({ code, name, color, min, brand })), msg, () => { $('#a-code').value = ''; $('#a-name').value = ''; STK.pick.clear(); renderStock(); });
+  };
+  $('#a-bulk-save').onclick = () => {
+    const list = [];
+    $('#a-bulk').value.split('\n').forEach(line => {
+      const p = line.split('|').map(x => x.trim()); if (!p[0]) return;
+      const colors = p.length >= 3 ? p[2] : (p[1] || '');
+      colors.split(/[،,]/).map(x => x.trim()).filter(Boolean).forEach(color => list.push({ code: p[0], name: p.length >= 3 ? p[1] : '', color, min: 5, brand: p[3] || '' }));
+    });
+    if (!list.length) { $('#a-bulk-msg').className = 'msg err'; $('#a-bulk-msg').textContent = 'مفيش سطور مظبوطة'; return; }
+    addCodes(list, $('#a-bulk-msg'), () => { $('#a-bulk').value = ''; });
+  };
+
+  // عرض تجريبي للمخزن (لما مفيش رابط شيت)
+  function stockSample(){
+    const palette = [['Black','#151515'],['Beige','#d9c4a3'],['Dark Blue','#1b2a4a'],['Pink','#e8a3b5'],['Green','#2e7d4f'],['Olive','#5a6b2f'],['Baby blue','#9cc9ea'],['Gray','#8a8d91']].map(p => ({ name: p[0], hex: p[1] }));
+    const P = {}; palette.forEach(p => P[p.name] = p);
+    const items = [];
+    [['2403','Elegant Handbag Kipling',['Black','Pink','Green','Dark Blue','Baby blue']],['0164','Compact Sling Crossbody',['Green','Black','Beige','Olive','Dark Blue']],['2612','Backpack Kipling',['Pink','Dark Blue','Gray','Black']]]
+      .forEach(([code, name, cols]) => cols.forEach(c => items.push({ code, name, color: c, hex: P[c].hex, v: code + ' ' + c, min: 5, qty: 0 })));
+    const qs = [24, 3, 11, 0, 8, 15, 9, 2, 30, 6, 12, 0, 18, 4];
+    items.forEach((it, i) => it.qty = qs[i % qs.length]);
+    const now = Date.now();
+    const moves = [['2403 Black','صادر',2,24,'أوردر'],['0164 Beige','وارد',20,30,'شحنة المصنع'],['2612 Pink','جرد',12,12,''],['2403 Pink','صادر',1,3,'']]
+      .map((m, i) => ({ at: new Date(now - (i + 1) * 3.7e6).toISOString(), v: m[0], type: m[1], qty: m[2], after: m[3], by: i % 2 ? 'المخزن' : 'المدير', note: m[4] }));
+    return { user: { name: '', role: 'admin' }, can: { move: true, codes: true }, palette, items, moves };
+  }
+  function stockDemoPost(b){
+    const d = STK.demo;
+    if (b.op === 'setMin') {
+      const hit = d.items.filter(i => b.v ? i.v === b.v : i.code === b.code);
+      hit.forEach(i => i.min = b.min); stockOn(d); return { ok: true, changed: hit.length };
+    }
+    if (b.op === 'move') {
+      const it = d.items.find(i => i.v === b.v);
+      const after = b.type === 'جرد' ? b.qty : it.qty + (b.type === 'وارد' ? b.qty : -b.qty);
+      if (after < 0) throw new Error('الكمية أكبر من الرصيد (' + it.qty + ')');
+      it.qty = after;
+      d.moves.unshift({ at: new Date().toISOString(), v: it.v, type: b.type, qty: b.qty, after, by: 'تجريبي', note: b.note || '' });
+      stockOn(d); return { ok: true, done: { v: it.v, after } };
+    }
+    let added = 0; const skipped = [];
+    b.items.forEach(x => {
+      const p = d.palette.find(p => p.name === x.color) || (/^\d+#$/.test(String(x.color).trim()) ? { hex: '' } : null);
+      if (!p) { skipped.push(x.code + ' ' + x.color + ' (لون مش في صفحة الألوان)'); return; }
+      if (d.items.some(i => i.code === x.code && i.color === x.color)) { skipped.push(x.code + ' ' + x.color + ' (موجود)'); return; }
+      d.items.push({ code: x.code, name: x.name, color: x.color, hex: p.hex, v: x.code + ' ' + x.color, min: +x.min || 5, qty: 0, brand: x.brand || '' }); added++;
+    });
+    stockOn(d); return { ok: true, added, skipped };
+  }
 
   // ---------- بيانات تجريبية ----------
   function sampleData(){
