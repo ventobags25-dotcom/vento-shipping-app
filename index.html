@@ -325,6 +325,12 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       <div id="c-body"><p class="empty">بنجيب التحويلات…</p></div>
       <div class="row-btns" style="margin-top:10px"><button class="abtn" id="c-sync">حدّث من بوسطة</button></div>
     </div>
+    <div class="card adminonly" id="kcard">
+      <h2>🛵 فلوس المناديب</h2>
+      <p class="sub">من شيت «طرود Vento» · كل توريد اتحصّل فيه كام · دوس على التوريد وسجّل اللي استلمته</p>
+      <div id="k-body"><p class="empty">بنجيب بيانات المناديب…</p></div>
+      <div class="row-btns" style="margin-top:10px"><button class="abtn" id="k-sync">حدّث من شيت المناديب</button></div>
+    </div>
     <div class="card">
       <h2>حالة الشحنات</h2><p class="sub">توزيع الشحنات في الفترة المختارة</p>
       <div class="sbar" id="sbar"></div><div class="slegend" id="slegend"></div>
@@ -559,7 +565,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     try { return JSON.parse(await res.text()); } catch (e) { throw new Error('السكربت لسه متحدّثش بالدخول بالباسورد'); }
   }
   function showLogin(msg){
-    ['cache', 'bosta', 'stock', 'cash'].forEach(k => LS.set(k, null));   // ما نسيبش بيانات على موبايل حد خرج
+    ['cache', 'bosta', 'stock', 'cash', 'cur'].forEach(k => LS.set(k, null));   // ما نسيبش بيانات على موبايل حد خرج
     $('#l-api-f').hidden = !!API; $('#l-msg').className = 'msg' + (msg && !/✓/.test(msg) ? ' err' : ''); $('#l-msg').textContent = msg || '';
     $('#login').hidden = false;
   }
@@ -604,7 +610,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if (busy) return; busy = true;
     $('#refresh').classList.add('spin');
     try {
-      if (!API) { MODE = 'demo'; onData(sampleData()); bostaLoad(); alertsLoad(); cashLoad(); banner('ده عرض تجريبي ببيانات وهمية. حط رابط الشيت من الإعدادات عشان تشوف أوردراتك الحقيقية.'); return; }
+      if (!API) { MODE = 'demo'; onData(sampleData()); bostaLoad(); alertsLoad(); cashLoad(); curLoad(); banner('ده عرض تجريبي ببيانات وهمية. حط رابط الشيت من الإعدادات عشان تشوف أوردراتك الحقيقية.'); return; }
       if (!KEY) { authLost(); return; }
       const url = API + (API.includes('?') ? '&' : '?') + 'api=1&key=' + encodeURIComponent(KEY) + devQ() + '&t=' + Date.now();
       const res = await fetch(url, { cache: 'no-store', redirect: 'follow' });
@@ -616,12 +622,12 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       MODE = 'live'; banner('');
       try { LS.set('cache', JSON.stringify(d)); } catch(e){}
       onData(d);
-      bostaLoad(manual); alertsLoad(manual); cashLoad(manual);
+      bostaLoad(manual); alertsLoad(manual); cashLoad(manual); curLoad(manual);
       if (manual) toast('اتحدّث ✓');
     } catch (err) {
       const cached = LS.get('cache', '');
       if (cached) {
-        MODE = 'offline'; onData(JSON.parse(cached)); bostaLoad(); alertsLoad(); cashLoad();
+        MODE = 'offline'; onData(JSON.parse(cached)); bostaLoad(); alertsLoad(); cashLoad(); curLoad();
         banner(navigator.onLine ? 'مقدرناش نوصل للشيت (' + err.message + ') · بنعرض آخر بيانات اتحمّلت' : 'مفيش إنترنت · بنعرض آخر بيانات اتحمّلت', !navigator.onLine ? false : true);
       } else {
         MODE = 'offline'; banner('مقدرناش نحمّل البيانات: ' + err.message);
@@ -1318,6 +1324,8 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     el.innerHTML =
       (d.lost.length ? box('', d.lost.length, 'شحنة ضايعة أو تالفة عند بوسطة', 'آخر ٣ شهور · كلم بوسطة على التعويض', 'lost') : '') +
       (d.ret.length ? box('', d.ret.length, 'مرتجع متأخر', `بقاله أكتر من ${d.days} أيام ولسه ما رجعش المخزن`, 'ret') : '') +
+      (d.cur && d.cur.late.length ? box('', d.cur.late.length, 'طرد متأخر عند المناديب', `بقاله أكتر من ${d.cur.days} يوم ولسه ما اتسلمش · كلم العميل`, 'curlate') : '') +
+      (d.cur && d.cur.refused.length ? box('warn', d.cur.refused.length, 'طرد اترفض عند المناديب', 'آخر ٣ أيام · تابع مع العميل', 'curref') : '') +
       (d.stock.length ? box('warn', d.stock.length, 'لون محتاج متابعة في المخزن', `${fmt(zero)} خلص · ${fmt(low)} قرب يخلص`, 'stock') : '');
   }
   $('#alerts2').addEventListener('click', e => { const b = e.target.closest('[data-al]'); if (b) openAlert(b.dataset.al); });
@@ -1328,6 +1336,9 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     let title = '', sub = '', body = '';
     if (k === 'lost') { title = 'شحنات ضايعة أو تالفة'; sub = 'بوسطة كاتبة إنها ضايعة · اطلب تعويض بالبوليصة'; body = d.lost.map(r => ship(r, r.cod ? `<b class="num">${fmt(r.cod)}</b><small>جنيه</small>` : '')).join(''); }
     if (k === 'ret') { title = 'مرتجعات متأخرة'; sub = `بقالها أكتر من ${d.days} أيام · تابع مع بوسطة إمتى هترجع`; body = d.ret.map(r => ship(r, `<b class="pos num">${fmt(r.age)}</b><small>يوم</small>`)).join(''); }
+    const parcel = (r, extra) => `<li style="cursor:default"><div class="who"><b>${esc(r.name)}${r.code ? ' · <span class="num">#' + esc(r.code) + '</span>' : ''}</b><small style="white-space:normal">${esc([r.area || r.gov, r.cur, r.st].filter(Boolean).join(' · '))}</small>${r.reason || r.note ? `<small style="white-space:normal">${esc(r.reason || r.note)}</small>` : ''}</div><div class="end">${extra}${r.phone ? `<a class="bcopy" href="tel:${esc(r.phone)}">اتصال</a>` : ''}</div></li>`;
+    if (k === 'curlate') { title = 'طرود متأخرة عند المناديب'; sub = `بقالها أكتر من ${d.cur.days} يوم من ساعة ما المندوب استلمها`; body = d.cur.late.map(r => parcel(r, `<b class="pos num">${fmt(r.age)}</b><small>يوم</small>`)).join(''); }
+    if (k === 'curref') { title = 'طرود اترفضت عند المناديب'; sub = 'آخر ٣ أيام · كلم العميل وشوف السبب'; body = d.cur.refused.map(r => parcel(r, r.kind === 'partial' ? '<span class="pill open">استلم جزء</span>' : '<span class="pill bad">رفض</span>')).join(''); }
     if (k === 'stock') {
       title = 'مخزون محتاج متابعة'; sub = 'الألوان اللي خلصت أو رصيدها تحت حد التنبيه';
       body = d.stock.map(i => `<li style="cursor:default"><div class="who"><b><span class="num" dir="ltr">${esc(i.code)}</span> · ${esc(i.color)}</b><small>${esc(i.name || '')}${i.brand ? ' · ' + esc(i.brand) : ''}</small></div><div class="end">${i.qty <= 0 ? '<span class="pill bad">خلص</span>' : `<b class="num" style="color:#a86f00">${fmt(i.qty)}</b><small>حد التنبيه <span class="num">${fmt(i.min)}</span></small>`}</div></li>`).join('');
@@ -1339,7 +1350,9 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   function alertsSample(){
     return { days: 7, stock: [{ code: '5043', name: 'AOLONG Printed Mini Crossbody Bag', color: '1#', qty: 0, min: 5, brand: 'AOLONG' }, { code: '2612', name: 'Backpack Kipling', color: 'Black', qty: 1, min: 5, brand: 'Kipling' }],
       lost: [{ tn: '7304400077', type: 'توصيل', customer: 'هبة مصطفى', gov: 'الشرقيه', state: 'ضايعة', cod: 2100 }],
-      ret: [{ tn: '7302200011', type: 'مرتجع', customer: 'منى إبراهيم', gov: 'القاهره', state: 'في مخزن بوسطة', age: 9 }] };
+      ret: [{ tn: '7302200011', type: 'مرتجع', customer: 'منى إبراهيم', gov: 'القاهره', state: 'في مخزن بوسطة', age: 9 }],
+      cur: { days: 2, late: [{ code: '549', name: 'Maiada mohamed', phone: '01010143779', area: 'مدينة نصر', cur: 'هشام', st: 'جاري التسليم', age: 3 }],
+        refused: [{ code: '542', name: 'غاده يسرى موسى', phone: '01000000000', area: 'المعادى', cur: 'ادم يوسف', st: 'مرتجع مع الراسل', kind: 'refused', reason: 'العميلة بتقول ان لون الشنطة مختلف' }] } };
   }
 
   // ---------- تحويلات بوسطة (للمدير) ----------
@@ -1442,6 +1455,107 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     return { at: new Date().toISOString(), pending: [{ date: '2026-12-14', n: 43, del: 38, ret: 5, cod: 60000, online: 0, flex: 0, dep: 0, fees: 5017.21, net: 54982.79 }], pendingTotal: 54982.79, batches, missing: -574.5 };
   }
   function cashSampleShips(b){ return [{ tn: '9818353465', type: 'توصيل', state: 'اتسلمت', customer: 'Rana Mohamed', city: 'بورسعيد', closed: '2026-12-01', cod: 2903, online: 0, flex: 0, dep: 0, fees: 137.97, net: 2765.03 }, { tn: '116236311', type: 'توصيل', state: 'رجعت لك', customer: 'Mona Sedky', city: 'اسيوط', closed: '2026-11-28', cod: 0, online: 0, flex: 0, dep: 0, fees: 134.52, net: -134.52 }]; }
+
+  // ---------- فلوس المناديب الخاصين (للمدير) ----------
+  const KU = { d: null, at: 0 };
+  async function curGet(q){
+    const res = await fetch(API + (API.includes('?') ? '&' : '?') + 'api=couriers&key=' + encodeURIComponent(KEY) + devQ() + (q || '') + '&t=' + Date.now(), { cache: 'no-store', redirect: 'follow' });
+    let d; try { d = JSON.parse(await res.text()); } catch (e) { throw new Error('old'); }
+    if (d.error === 'unauthorized') { authLost(); throw new Error('unauthorized'); }
+    if (d.error) throw new Error(/is not defined|not a function/.test(d.error) ? 'old' : d.error);
+    return d;
+  }
+  async function curLoad(force, sync){
+    if (USER.role !== 'admin') return;
+    if (!API) { KU.d = KU.d || curSample(); return renderCur(); }
+    if (!sync && (MODE === 'offline' || (!force && Date.now() - KU.at < 120000))) { if (!KU.d) { const c = LS.get('cur', ''); if (c) KU.d = JSON.parse(c); } return renderCur(); }
+    KU.at = Date.now();
+    try {
+      const d = await curGet(sync ? '&sync=1' : '');
+      KU.d = d; KU.err = '';
+      try { LS.set('cur', JSON.stringify(d)); } catch (e) {}
+      if (sync) toast(d.sync && d.sync.busy ? 'فيه تحديث شغال، جرب كمان دقيقة' : 'اتحدّث من شيت المناديب ✓');
+    } catch (err) { if (err.message !== 'unauthorized') KU.err = err.message; }
+    renderCur();
+  }
+  function renderCur(){
+    const box = $('#k-body'), d = KU.d;
+    if (!d) { box.innerHTML = `<p class="empty">${KU.err === 'old' ? 'محتاج تحط Couriers.gs و Code.gs الجداد في السكربت عشان الكارت ده يشتغل' : KU.err ? 'مقدرناش نجيب بيانات المناديب: ' + esc(KU.err) : 'بنجيب بيانات المناديب…'}</p>`; return; }
+    const pill = b => b.received === null ? '<span class="pill open">لسه ما اتسجلش</span>' : b.fees === null ? `<span class="pill ok">استلمت <span class="num">${fmt2(b.received)}</span></span>` : Math.abs(b.diff) <= 1 ? '<span class="pill ok">مظبوط ✓</span>' : `<span class="pill bad">${b.diff < 0 ? 'ناقص' : 'زيادة'} <span class="num">${fmt2(Math.abs(b.diff))}</span></span>`;
+    box.innerHTML =
+      `<div class="cpend"><span><small>فلوس مع المناديب ولسه ما اتوردتش</small><br><b class="num">${fmt2(d.holdTotal)}</b> <small>جنيه</small></span><span style="text-align:end"><small><span class="num">${fmt(d.holdN)}</span> طرد اتسلم للعميل</small><br><small>${d.out && d.out.n ? '<span class="num">' + fmt(d.out.n) + '</span> طرد لسه مع المندوب' : ''}</small></span></div>` +
+      (d.missing < -1 ? `<p class="rwarn" style="color:var(--critical);font-weight:700;margin:0 0 8px">⚠️ إجمالي الناقص في التوريدات: <span class="num">${fmt2(Math.abs(d.missing))}</span> ج</p>` : '') +
+      (d.reviewN ? `<p style="margin:0 0 8px"><button class="abtn" data-kid="review">⚠️ <span class="num">${fmt(d.reviewN)}</span> طرد محتاج مراجعة (مااتربطش بأوردر)</button></p>` : '') +
+      `<ul class="list clist">` +
+      (d.holding || []).map(h => `<li data-kid="hold"><div class="who"><b>${esc(h.cur)}</b><small><span class="num">${fmt(h.n)}</span> طرد · أقدم واحد ${cday(h.oldest)}</small></div><div class="end"><b class="num">${fmt2(h.cod)}</b><span class="pill open">معاه</span></div></li>`).join('') +
+      (d.batches || []).map(b => `<li data-kid="${esc(b.date)}"><div class="who"><b>توريد ${cday(b.date)}</b><small><span class="num">${fmt(b.n)}</span> طرد · <span class="num">${fmt(b.del)}</span> اتسلم · <span class="num">${fmt(b.ret)}</span> رجع</small></div><div class="end"><b class="num">${fmt2(b.net)}</b>${pill(b)}</div></li>`).join('') +
+      `</ul><p class="sub" style="margin:8px 0 0">${d.fee === null ? 'المبلغ ده اللي اتحصّل من العملاء قبل مصاريف المناديب · اكتب مصاريف الطرد في الإعدادات (COURIER_FEE) عشان يحسب المفروض يوصلك كام · ' : ''}${d.at ? 'آخر تحديث ' + new Date(d.at).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}${KU.err ? ' · مش متصل دلوقتي' : ''}</p>`;
+  }
+  $('#k-body').addEventListener('click', e => { const li = e.target.closest('[data-kid]'); if (li) openCur(li.dataset.kid); });
+  $('#k-sync').onclick = async () => { const b = $('#k-sync'); b.disabled = true; b.textContent = 'بنقرا شيت المناديب…'; await curLoad(true, true); b.disabled = false; b.textContent = 'حدّث من شيت المناديب'; };
+  const KIND_AR = { delivered: 'اتسلم', refused: 'رفض', partial: 'استلم جزء', exchange: 'استبدال', open: 'مع المندوب', review: 'محتاج مراجعة' };
+  function openCur(id){
+    const d = KU.d; if (!d) return;
+    const special = id === 'hold' || id === 'review';
+    const b = special ? null : d.batches.find(x => x.date === id); if (!special && !b) return;
+    const title = id === 'hold' ? 'فلوس مع المناديب' : id === 'review' ? 'طرود محتاجة مراجعة' : 'توريد ' + cday(b.date);
+    const sub = id === 'hold' ? 'طرود اتسلمت للعميل والمندوب لسه ما وردش فلوسها' : id === 'review' ? 'السيستم ماكتبش حالتهم · راجعهم في تاب «مراجعة المناديب» في شيت التحكم' : `<span class="num">${fmt(b.n)}</span> طرد (<span class="num">${fmt(b.del)}</span> اتسلم · <span class="num">${fmt(b.ret)}</span> رجع${b.part ? ' · <span class="num">' + fmt(b.part) + '</span> استلم جزء' : ''})`;
+    const line = (l, v) => v ? `<span>${l}</span><span class="num">${fmt2(v)}</span>` : '';
+    $('#sheet').innerHTML = `<div class="grab"></div><h3>${title}</h3><p class="sub" style="color:var(--muted);font-size:12px;margin:4px 0 8px">${sub}</p>
+      ${special ? (id === 'hold' ? `<div class="cbreak">${(d.holding || []).map(h => line(esc(h.cur) + ' (' + fmt(h.n) + ' طرد)', h.cod)).join('')}<span class="t">الإجمالي</span><span class="t num">${fmt2(d.holdTotal)}</span></div>` : '') : `
+      <div class="cbreak">${line('اللي اتحصّل من العملاء', b.cod)}${b.fees !== null ? line('مصاريف المناديب', -b.fees) : ''}<span class="t">${b.fees !== null ? 'المفروض يوصلك' : 'اتحصّل'}</span><span class="t num">${fmt2(b.net)}</span></div>
+      <div class="field"><label for="k-amt">اللي استلمته فعلًا</label><input type="number" inputmode="decimal" step="0.01" id="k-amt" value="${b.received === null ? '' : b.received}" placeholder="${fmt2(b.net)}"><small>${b.received !== null ? 'متسجل بواسطة ' + esc(b.by || '') + (b.diff !== null && Math.abs(b.diff) > 1 ? ' · الفرق ' + fmt2(b.diff) : '') : 'اكتب المبلغ اللي المناديب سلموه بالظبط'}</small></div>
+      <div class="field"><label for="k-note">ملاحظة</label><input type="text" id="k-note" value="${esc(b.note || '')}" placeholder="مثلاً: اتخصم مصاريف ..." autocomplete="off"></div>
+      <div class="row-btns">${b.fees !== null ? '<button class="abtn" id="k-same">وصل زي المفروض</button>' : ''}<button class="abtn pri" id="k-save">سجّل</button></div>`}
+      <div class="row-btns" style="margin-top:8px"><button class="abtn" id="k-list">اعرض الطرود</button><button class="abtn" id="k-csv">نزّل ملف للمراجعة</button><button class="abtn" id="close">قفل</button></div>
+      <div class="msg" id="k-msg"></div><ul class="list" id="k-ships"></ul>`;
+    $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); history.pushState({ sheet: 1 }, '');
+    $('#close').onclick = closeSheet;
+    let ships = null;
+    const getShips = async () => {
+      if (ships) return ships;
+      if (!API) return (ships = curSampleShips());
+      $('#k-msg').className = 'msg'; $('#k-msg').textContent = 'بنجيب الطرود…';
+      const r = await curGet('&date=' + encodeURIComponent(id)); $('#k-msg').textContent = ''; return (ships = r.list);
+    };
+    $('#k-list').onclick = async () => {
+      try {
+        const l = await getShips();
+        $('#k-ships').innerHTML = l.map(r => `<li style="cursor:default"><div class="who"><b>${esc(r.name)} · <span class="num">#${esc(r.code)}</span></b><small style="white-space:normal">${esc([r.area || r.gov, r.cur, r.st].filter(Boolean).join(' · '))}</small>${r.why || r.note ? `<small style="white-space:normal">${esc(r.why || r.note)}</small>` : ''}</div><div class="end"><b class="num">${fmt2(r.cod)}</b><small>${KIND_AR[r.kind] || ''}</small></div></li>`).join('') || '<li class="empty">مفيش</li>';
+      } catch (err) { $('#k-msg').className = 'msg err'; $('#k-msg').textContent = err.message === 'old' ? 'محتاج تحدّث السكربت' : err.message; }
+    };
+    $('#k-csv').onclick = async () => {
+      try {
+        const l = await getShips();
+        const head = ['الكود', 'العميل', 'المحافظة', 'المنطقة', 'المندوب', 'الحالة عندهم', 'النوع', 'تاريخ القبول', 'تاريخ التنفيذ', 'اتحصّل', 'قيمة الأوردر', 'ملاحظات'];
+        const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const csv = '﻿' + [head, ...l.map(r => [r.code, r.name, r.gov, r.area, r.cur, r.st, KIND_AR[r.kind] || '', r.acc, r.exec, r.cod, r.actual, r.why || r.note])].map(r => r.map(q).join(',')).join('\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'couriers-' + id + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      } catch (err) { $('#k-msg').className = 'msg err'; $('#k-msg').textContent = err.message; }
+    };
+    if (special) return;
+    const save = async amount => {
+      const btn = $('#k-save'); btn.disabled = true; $('#k-msg').className = 'msg'; $('#k-msg').textContent = 'بنسجّل…';
+      try {
+        if (!API) { Object.assign(b, { received: amount === '' ? null : +amount, diff: amount === '' ? null : Math.round((+amount - b.net) * 100) / 100, note: $('#k-note').value, by: USER.name || 'أنا' }); closeSheet(); renderCur(); toast('عرض تجريبي: اتسجل ✓'); return; }
+        const r = await apiPost('couriers', { key: KEY, op: 'received', date: b.date, amount, note: $('#k-note').value.trim() });
+        if (r.error === 'unauthorized') { authLost(); return; }
+        if (r.error) throw new Error(r.error);
+        delete r.ok; KU.d = r; try { LS.set('cur', JSON.stringify(r)); } catch (e) {}
+        const nb = (r.batches || []).find(x => x.date === b.date);
+        closeSheet(); renderCur(); toast(nb && nb.fees !== null && nb.diff !== null && Math.abs(nb.diff) > 1 ? 'اتسجل · فيه فرق ' + fmt2(nb.diff) : 'اتسجل ✓');
+      } catch (err) { $('#k-msg').className = 'msg err'; $('#k-msg').textContent = err.message; btn.disabled = false; }
+    };
+    if ($('#k-same')) $('#k-same').onclick = () => { $('#k-amt').value = b.net; save(b.net); };
+    $('#k-save').onclick = () => { const v = $('#k-amt').value.trim(); if (v !== '' && !isFinite(+v)) { $('#k-msg').className = 'msg err'; $('#k-msg').textContent = 'اكتب رقم'; return; } save(v === '' ? '' : +v); };
+  }
+  function curSample(){
+    const bt = (date, n, del, ret, cod) => ({ date, n, del, ret, part: 0, cod, fees: null, net: cod, received: null, diff: null, note: '', by: '' });
+    return { at: new Date().toISOString(), fee: null, reviewN: 2, holdTotal: 33526, holdN: 26, out: { n: 36, value: 47021 },
+      holding: [{ cur: 'سامح مصطفى', n: 10, cod: 13689, oldest: '2026-12-04' }, { cur: 'ادم يوسف', n: 10, cod: 12421, oldest: '2026-12-06' }],
+      batches: [bt('2026-11-30', 13, 8, 5, 8863), Object.assign(bt('2026-11-25', 98, 71, 27, 99942), { received: 95000, note: '', by: 'Seif' })], missing: 0 };
+  }
+  function curSampleShips(){ return [{ code: '529', name: 'Sahar Saleh', gov: 'القاهرة', area: 'المعادى', cur: 'محمد يوسف', st: 'مرتجع مع الراسل', kind: 'refused', acc: '2026-12-07', exec: '2026-12-08', cod: 95, actual: 894, note: '' }, { code: '531', name: 'Mona Ali', gov: 'الجيزة', area: 'الهرم', cur: 'هشام', st: 'تم التسليم', kind: 'delivered', acc: '2026-12-07', exec: '2026-12-08', cod: 1394, actual: 1394, note: '' }]; }
 
   // ---------- سجل النشاط (للمدير) ----------
   const AU = { list: null };
