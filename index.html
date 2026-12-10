@@ -130,6 +130,21 @@ select,textarea,input[type=text],input[type=search],input[type=url],input[type=n
 .chip{border:1px solid var(--border);background:var(--surface);color:var(--text-2);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700;white-space:nowrap;flex:none}
 .chip[aria-pressed="true"]{background:var(--text);color:var(--surface);border-color:var(--text)}
 .chip .c{opacity:.7;margin-inline-start:4px}
+/* عند بوسطة */
+.btot{display:flex;align-items:baseline;gap:6px;margin:4px 0 10px}.btot .v{font-size:30px;font-weight:800}.btot small{color:var(--muted);font-size:12.5px}
+.bgrp{border-top:1px solid var(--grid)}
+.bgrp>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;cursor:pointer;list-style:none;font-weight:800;font-size:14px}
+.bgrp>summary::-webkit-details-marker{display:none}
+.bgrp>summary .t{display:flex;align-items:center;gap:8px;min-width:0}
+.bgrp>summary .t::before{content:'‹';display:inline-block;transition:transform .15s;color:var(--muted);font-size:18px;line-height:1}
+.bgrp[open]>summary .t::before{transform:rotate(-90deg)}
+.bgrp>summary .s{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.bgrp>summary .s b{font-size:15px}.bgrp>summary .s small{font-weight:600;color:var(--muted);font-size:12px}
+.bgrp .note{color:var(--muted);font-size:12px;margin:-4px 2px 6px}
+.bday{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--text-2);background:var(--surface-2);border-radius:8px;padding:5px 9px;margin:6px 0 2px}
+.blist li .who small{white-space:normal}
+.blist li:not(.on) .who small.d{white-space:nowrap}
+.bcopy{border:1px solid var(--border);background:var(--surface);color:var(--text-2);border-radius:8px;padding:2px 8px;font-size:11.5px;font-weight:700}
 .more{display:block;width:100%;margin-top:8px;border:1px solid var(--border);background:var(--surface);border-radius:11px;padding:9px;font-weight:700;color:var(--text-2)}
 
 /* city cards */
@@ -263,6 +278,12 @@ body[data-role=admin] .staffonly{display:none!important}
       <div class="card kpi"><div class="l"><span class="ic red" id="k-net-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.6 7 7.5s2.2 3 5 3.5 5 1.6 5 3.5-2.2 3-5 3-5-1.1-5-3"/></svg></span>صافي الشحن</div><div class="v num" id="k-diff">—</div><div class="f" id="k-diff-f">&nbsp;</div></div>
     </div>
 
+    <div class="card adminonly" id="bcard">
+      <h2>عند بوسطة · برّه المحفظة</h2>
+      <p class="sub">كل أوردر لسه عند بوسطة وفلوسه لسه ما دخلتش المحفظة · دوس على أي مجموعة تشوف أوردراتها</p>
+      <div class="btot"><span class="v num" id="b-total">—</span><span>جنيه</span><small id="b-at"></small></div>
+      <div id="b-groups"></div>
+    </div>
     <div id="alerts"></div>
     <div class="card">
       <h2>حالة الشحنات</h2><p class="sub">توزيع الشحنات في الفترة المختارة</p>
@@ -470,7 +491,7 @@ body[data-role=admin] .staffonly{display:none!important}
     if (busy) return; busy = true;
     $('#refresh').classList.add('spin');
     try {
-      if (!API) { MODE = 'demo'; onData(sampleData()); banner('ده عرض تجريبي ببيانات وهمية. حط رابط الشيت من الإعدادات عشان تشوف أوردراتك الحقيقية.'); return; }
+      if (!API) { MODE = 'demo'; onData(sampleData()); bostaLoad(); banner('ده عرض تجريبي ببيانات وهمية. حط رابط الشيت من الإعدادات عشان تشوف أوردراتك الحقيقية.'); return; }
       const url = API + (API.includes('?') ? '&' : '?') + 'api=1&key=' + encodeURIComponent(KEY) + '&t=' + Date.now();
       const res = await fetch(url, { cache: 'no-store', redirect: 'follow' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -480,11 +501,12 @@ body[data-role=admin] .staffonly{display:none!important}
       MODE = 'live'; banner('');
       try { LS.set('cache', JSON.stringify(d)); } catch(e){}
       onData(d);
+      bostaLoad(manual);
       if (manual) toast('اتحدّث ✓');
     } catch (err) {
       const cached = LS.get('cache', '');
       if (cached) {
-        MODE = 'offline'; onData(JSON.parse(cached));
+        MODE = 'offline'; onData(JSON.parse(cached)); bostaLoad();
         banner(navigator.onLine ? 'مقدرناش نوصل للشيت (' + err.message + ') · بنعرض آخر بيانات اتحمّلت' : 'مفيش إنترنت · بنعرض آخر بيانات اتحمّلت', !navigator.onLine ? false : true);
       } else {
         MODE = 'offline'; banner('مقدرناش نحمّل البيانات: ' + err.message);
@@ -1027,6 +1049,75 @@ body[data-role=admin] .staffonly{display:none!important}
       d.items.push({ code: x.code, name: x.name, color: x.color, hex: p.hex, v: x.code + ' ' + x.color, min: +x.min || 5, qty: 0, brand: x.brand || '' }); added++;
     });
     stockOn(d); return { ok: true, added, skipped };
+  }
+
+  // ---------- عند بوسطة (برّه المحفظة) ----------
+  // السكربت بيسأل بوسطة بنفسه ويخزن الرد ٥ دقايق، والتطبيق بيسأله كل دقيقة
+  const BO = { at: 0, d: null, err: '', open: new Set() };
+  async function bostaLoad(force){
+    if (USER.role !== 'admin') return;
+    if (!API) { BO.d = bostaSample(); BO.err = ''; renderBosta(); return; }
+    if (MODE === 'offline' || (!force && Date.now() - BO.at < 60000)) { if (!BO.d) { const c = LS.get('bosta', ''); if (c) BO.d = JSON.parse(c); } renderBosta(); return; }
+    BO.at = Date.now();
+    try {
+      const url = API + (API.includes('?') ? '&' : '?') + 'api=bosta&key=' + encodeURIComponent(KEY) + '&t=' + Date.now();
+      const res = await fetch(url, { cache: 'no-store', redirect: 'follow' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      let d; try { d = JSON.parse(await res.text()); } catch(e) { throw new Error('old'); }
+      if (d.error) throw new Error(d.error);
+      if (!d.toDeliver) throw new Error('old');
+      BO.d = d; BO.err = '';
+      try { LS.set('bosta', JSON.stringify(d)); } catch(e){}
+    } catch (err) {
+      BO.err = err.message === 'old' || /is not defined|not a function/.test(err.message) ? 'old' : err.message;
+      if (!BO.d) { const c = LS.get('bosta', ''); if (c) BO.d = JSON.parse(c); }
+    }
+    renderBosta();
+  }
+  function renderBosta(){
+    const d = BO.d, box = $('#b-groups');
+    if (!d) {
+      $('#b-total').textContent = '—'; $('#b-at').textContent = '';
+      box.innerHTML = `<p class="empty">${BO.err === 'old' ? 'محتاج تحدّث السكربت (Code.gs) في شيت بوسطة عشان الكارت ده يشتغل' : BO.err ? 'مقدرناش نجيب بيانات بوسطة: ' + esc(BO.err) : 'بنجيب البيانات من بوسطة…'}</p>`;
+      return;
+    }
+    $('#b-total').textContent = fmt(d.total);
+    const t = new Date(d.at);
+    $('#b-at').textContent = 'من بوسطة ' + t.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }) + (BO.err ? ' · مش متصل دلوقتي' : '');
+    const dd = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }) : 'من غير تاريخ';
+    const item = (r, opt = {}) => {
+      const meta = [r.state + (r.hub ? ' · ' + r.hub : ''), r.city, r.customer, opt.date ? (opt.date === 'del' ? 'اتسلمت ' + dd(r.deliveredAt) : 'بوسطة استلمتها ' + dd(r.picked || r.created)) : ''].filter(Boolean).join(' · ');
+      const val = r.noValue ? `<span class="pill lost">بضاعة بس</span><small><span class="num">${fmt(r.items)}</span> قطعة</small>`
+        : `<b class="num">${fmt(r.value)}</b><small>${r.items > 1 ? '<span class="num">' + fmt(r.items) + '</span> قطع' : 'جنيه'}</small>`;
+      return `<li data-b="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span>${r.type && r.type !== 'توصيل' ? ` <span class="pill open">${esc(r.type)}</span>` : ''}</b><small>${esc(meta)}</small>${r.desc ? `<small class="d">${esc(r.desc)}</small>` : ''}</div><div class="end">${val}<button type="button" class="bcopy" data-copy="${esc(r.tn)}">نسخ</button></div></li>`;
+    };
+    const byDay = (list, key) => {
+      const g = new Map(); list.forEach(r => { const k = r[key] || r.created || ''; if (!g.has(k)) g.set(k, []); g.get(k).push(r); });
+      return [...g].map(([k, l]) => `<li class="bday" style="cursor:default"><span>بوسطة استلمتها ${dd(k)}</span><span><span class="num">${fmt(l.length)}</span> أوردر · <span class="num">${fmt(l.reduce((s, r) => s + r.value, 0))}</span> ج</span></li>` + l.map(r => item(r)).join('')).join('');
+    };
+    const grp = (id, title, g, body, note) => `<details class="bgrp" data-g="${id}"${BO.open.has(id) ? ' open' : ''}><summary><span class="t">${title}</span><span class="s"><b class="num">${fmt(g.total)} ج</b><small><span class="num">${fmt(g.count)}</span> أوردر${g.items ? ' · <span class="num">' + fmt(g.items) + '</span> قطعة' : ''}</small></span></summary>${note ? `<p class="note">${note}</p>` : ''}<ul class="list blist">${g.count ? body : '<li class="empty">مفيش</li>'}</ul></details>`;
+    box.innerHTML =
+      grp('deliver', 'لسه هتتسلم', d.toDeliver, byDay(d.toDeliver.list, 'picked'), 'فلوس هتدخل المحفظة لما العميل يستلم') +
+      grp('returns', 'مرتجعات راجعة لك', d.returns, d.returns.list.map(r => item(r, { date: 1 })).join(''), 'بضاعة راجعة لك · القيمة دي قيمة الأوردر الأصلية مش فلوس هتدخل') +
+      grp('notposted', 'اتسلمت ولسه ما دخلتش المحفظة', d.notPosted, d.notPosted.list.map(r => item(r, { date: 'del' })).join(''), 'العميل استلم بس بوسطة لسه ما سجلتهاش في المحفظة') +
+      grp('lost', 'ضايعة عند بوسطة', d.lost, d.lost.list.map(r => item(r, { date: 1 })).join(''), 'مش محسوبة في الإجمالي اللي فوق · راجع بوسطة على التعويض');
+  }
+  $('#b-groups').addEventListener('toggle', e => { const g = e.target.dataset && e.target.dataset.g; if (g) e.target.open ? BO.open.add(g) : BO.open.delete(g); }, true);
+  $('#b-groups').addEventListener('click', e => {
+    const c = e.target.closest('[data-copy]'); if (c) { e.stopPropagation(); copy(c.dataset.copy, 'اتنسخ رقم البوليصة ✓'); return; }
+    const li = e.target.closest('li[data-b]'); if (li) li.classList.toggle('on');
+  });
+  function bostaSample(){
+    const mk = (tn, type, state, hub, picked, city, customer, desc, value, items, extra) => Object.assign({ tn, type, state, hub, picked, created: picked, city, customer, desc, value, items }, extra || {});
+    const d0 = new Date(), ds = n => { const x = new Date(d0); x.setDate(x.getDate() - n); return ymd(x); };
+    const td = [mk('7301245566','توصيل','بتتنقل بين الفروع','',ds(1),'القاهره','أحمد محمود','شنطة ظهر 3#',1404,1), mk('7301245570','توصيل','في مخزن بوسطة','فرع الشروق',ds(1),'الجيزه','سارة علي','شنطة كروس 2#',864,1),
+      mk('7301245581','توصيل','خارجة للعميل','',ds(2),'الاسكندريه','محمد حسن','شنطة كتف 1# + شنطة صغيرة 4#',2652,2)];
+    const rt = [mk('7302200011','مرتجع','في مخزن بوسطة','فرع الشروق',ds(2),'القاهره','منى إبراهيم','شنطة ظهر 2#',1294,1), mk('7302200019','استرجاع من العميل','مع المندوب','',ds(4),'الجيزه','يوسف خالد','شنطة كروس 1# + شنطة كروس 3#',0,2,{ noValue: true })];
+    const np = [mk('7303300040','توصيل','اتسلمت','',ds(2),'القليوبيه','عمر طارق','شنطة ظهر 5#',1394,1,{ deliveredAt: ds(1) })];
+    const lo = [mk('7304400077','توصيل','ضايعة','',ds(60),'الشرقيه','هبة مصطفى','شنطة سفر',2100,1)];
+    const g = (l, x) => Object.assign({ count: l.length, total: l.reduce((s, r) => s + r.value, 0), list: l }, x || {});
+    const a = g(td), b = g(rt, { items: 3 }), c = g(np), e = g(lo);
+    return { at: new Date().toISOString(), toDeliver: a, returns: b, notPosted: c, lost: e, total: a.total + b.total + c.total };
   }
 
   // ---------- بيانات تجريبية ----------
