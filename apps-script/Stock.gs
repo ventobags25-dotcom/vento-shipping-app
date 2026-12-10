@@ -12,10 +12,12 @@
  * التطبيق بيكلم السكريبت كده:
  *   GET  <WEBAPP_URL>?api=stock&key=<كود الشخص>            → البيانات
  *   POST <WEBAPP_URL>?api=stock   body: {key, op, ...}      → تسجيل حركة / إضافة أكواد / حد التنبيه
+ *   POST <WEBAPP_URL>?api=stock   body: {key, op:'compList'|'compensate', ...}
+ *        → الأوردرات الضايعة اللي بوسطة عوّضت عليها (تاب "التعويضات"، للمدير بس)
  */
 
 const STOCK_FILE_DEFAULT = '1oxHgEGF1ThkB7rYZt--XwB1o3lxChf1zQn2ckUs__PI';
-const ST_CODES = 'الأكواد', ST_MOVES = 'الحركة', ST_PAL = 'الألوان';
+const ST_CODES = 'الأكواد', ST_MOVES = 'الحركة', ST_PAL = 'الألوان', ST_COMP = 'التعويضات';
 const ST_TYPES = ['وارد', 'صادر', 'جرد'];
 // ألوان AOLONG و Himawari مكتوبة برقم الشباك (1# أو 04#) ومش محتاجة تبقا في صفحة الألوان
 const ST_NUM_COLOR = /^\d+#$/;
@@ -74,6 +76,26 @@ function stockRead_(ss) {
   return { palette: palList, items: items, byV: byV, moves: moves };
 }
 
+// تاب "التعويضات": رقم البوليصة | التاريخ | مين | القيمة | العميل
+// أي أوردر هنا بيختفي من "ضايعة عند بوسطة" في التطبيق، ولو اتمسح سطره بيرجع يظهر
+function compSheet_(ss) {
+  let sh = ss.getSheetByName(ST_COMP);
+  if (!sh) {
+    sh = ss.insertSheet(ST_COMP);
+    sh.getRange(1, 1, 1, 5).setValues([['رقم البوليصة', 'التاريخ', 'مين', 'القيمة', 'العميل']]).setFontWeight('bold');
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+// كل سطور العمود الأول بالترتيب (حتى الفاضية) عشان رقم السطر يفضل صح وقت المسح
+function compRows_(ss) {
+  const sh = ss.getSheetByName(ST_COMP);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues().map(r => String(r[0]).trim());
+}
+function compList_(ss) { return compRows_(ss).filter(String); }
+
 function stockData_(key) {
   const u = userOf_(key);
   if (!u) throw new Error('unauthorized');
@@ -97,6 +119,21 @@ function stockPost_(e) {
   if (!lock.tryLock(15000)) return { error: 'السيستم مشغول، جرب تاني كمان ثواني' };
   try {
     const ss = stockSS_();
+    if (body.op === 'compList' || body.op === 'compensate') {
+      if (u.role !== 'admin') return { error: 'التعويضات للمدير بس' };
+      if (body.op === 'compensate') {
+        const tn = String(body.tn || '').trim();
+        if (!tn) return { error: 'رقم البوليصة ناقص' };
+        const sh = compSheet_(ss), have = compRows_(ss);
+        if (body.on && have.indexOf(tn) === -1) {
+          sh.appendRow(["'" + tn, new Date(), u.name, Number(body.value) || 0, String(body.customer || '').slice(0, 100)]);
+        }
+        if (!body.on) {
+          for (let i = have.length - 1; i >= 0; i--) if (have[i] === tn) sh.deleteRow(i + 2);
+        }
+      }
+      return { ok: true, compensated: compList_(ss) };
+    }
     if (body.op === 'move') {
       if (!stockCan_(u, 'move')) return { error: 'مش مسموح لك تسجل حركة' };
       const d = stockRead_(ss);

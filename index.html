@@ -145,6 +145,10 @@ select,textarea,input[type=text],input[type=search],input[type=url],input[type=n
 .blist li .who small{white-space:normal}
 .blist li:not(.on) .who small.d{white-space:nowrap}
 .bcopy{border:1px solid var(--border);background:var(--surface);color:var(--text-2);border-radius:8px;padding:2px 8px;font-size:11.5px;font-weight:700}
+.bcomp{display:block;border:1px solid var(--border);background:var(--surface);color:var(--s1);border-radius:8px;padding:2px 8px;font-size:11.5px;font-weight:700;margin-top:4px}
+.bcomp:disabled{opacity:.5}
+.bdone{margin:4px 2px 8px;font-size:12px;color:var(--muted)}
+.bdone>summary{cursor:pointer;font-weight:700}
 .more{display:block;width:100%;margin-top:8px;border:1px solid var(--border);background:var(--surface);border-radius:11px;padding:9px;font-weight:700;color:var(--text-2)}
 
 /* city cards */
@@ -1053,7 +1057,35 @@ body[data-role=admin] .staffonly{display:none!important}
 
   // ---------- عند بوسطة (برّه المحفظة) ----------
   // السكربت بيسأل بوسطة بنفسه ويخزن الرد ٥ دقايق، والتطبيق بيسأله كل دقيقة
-  const BO = { at: 0, d: null, err: '', open: new Set() };
+  const BO = { at: 0, d: null, err: '', open: new Set(), comp: new Set(), compAt: 0 };
+  try { BO.comp = new Set(JSON.parse(LS.get('bostaComp', '[]'))); } catch(e){}
+  // الأوردرات الضايعة اللي بوسطة عوّضت عليها بتتحفظ في تاب "التعويضات" في شيت المخزن (Stock.gs)
+  // وبتختفي من "ضايعة عند بوسطة"، ونسخة منها على الجهاز لو السكربت مش متاح
+  const compSave = l => { BO.comp = new Set(l); LS.set('bostaComp', JSON.stringify([...BO.comp])); };
+  async function compPost(body){
+    const res = await fetch(stockUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: KEY }, body)), redirect: 'follow' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    let d; try { d = await res.json(); } catch (e) { throw new Error('old'); }
+    if (d.error) throw new Error(d.error === 'unknown op' ? 'old' : d.error);
+    if (!Array.isArray(d.compensated)) throw new Error('old');
+    compSave(d.compensated);
+    return d;
+  }
+  async function compLoad(){
+    if (!API || MODE === 'offline') return;
+    BO.compAt = Date.now();
+    try { await compPost({ op: 'compList' }); } catch (e) {}
+  }
+  async function compSet(tn, on, btn){
+    if (btn) btn.disabled = true;
+    const r = (BO.d && BO.d.lost.list.find(x => x.tn === tn)) || {};
+    const local = () => { const s = new Set(BO.comp); on ? s.add(tn) : s.delete(tn); compSave([...s]); };
+    let msg = on ? 'اتشالت من الضايعة ✓ · تقدر ترجعها من تحت' : 'رجعت للضايعة ✓';
+    if (!API) local();
+    else try { await compPost({ op: 'compensate', tn, on, value: r.value || 0, customer: r.customer || '' }); }
+    catch (e) { local(); msg = e.message === 'old' ? 'اتعملت على الجهاز ده بس · حدّث Stock.gs عشان تتحفظ على كل الأجهزة' : 'اتعملت على الجهاز ده بس · ' + e.message; }
+    renderBosta(); toast(msg);
+  }
   async function bostaLoad(force){
     if (USER.role !== 'admin') return;
     if (!API) { BO.d = bostaSample(); BO.err = ''; renderBosta(); return; }
@@ -1068,6 +1100,7 @@ body[data-role=admin] .staffonly{display:none!important}
       if (!d.toDeliver) throw new Error('old');
       BO.d = d; BO.err = '';
       try { LS.set('bosta', JSON.stringify(d)); } catch(e){}
+      if (force || !BO.compAt) await compLoad();
     } catch (err) {
       BO.err = err.message === 'old' || /is not defined|not a function/.test(err.message) ? 'old' : err.message;
       if (!BO.d) { const c = LS.get('bosta', ''); if (c) BO.d = JSON.parse(c); }
@@ -1089,22 +1122,26 @@ body[data-role=admin] .staffonly{display:none!important}
       const meta = [r.state + (r.hub ? ' · ' + r.hub : ''), r.city, r.customer, opt.date ? (opt.date === 'del' ? 'اتسلمت ' + dd(r.deliveredAt) : 'بوسطة استلمتها ' + dd(r.picked || r.created)) : ''].filter(Boolean).join(' · ');
       const val = r.noValue ? `<span class="pill lost">بضاعة بس</span><small><span class="num">${fmt(r.items)}</span> قطعة</small>`
         : `<b class="num">${fmt(r.value)}</b><small>${r.items > 1 ? '<span class="num">' + fmt(r.items) + '</span> قطع' : 'جنيه'}</small>`;
-      return `<li data-b="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span>${r.type && r.type !== 'توصيل' ? ` <span class="pill open">${esc(r.type)}</span>` : ''}</b><small>${esc(meta)}</small>${r.desc ? `<small class="d">${esc(r.desc)}</small>` : ''}</div><div class="end">${val}<button type="button" class="bcopy" data-copy="${esc(r.tn)}">نسخ</button></div></li>`;
+      return `<li data-b="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span>${r.type && r.type !== 'توصيل' ? ` <span class="pill open">${esc(r.type)}</span>` : ''}</b><small>${esc(meta)}</small>${r.desc ? `<small class="d">${esc(r.desc)}</small>` : ''}</div><div class="end">${val}<button type="button" class="bcopy" data-copy="${esc(r.tn)}">نسخ</button>${opt.comp ? `<button type="button" class="bcomp" data-comp="${esc(r.tn)}" data-on="${opt.comp === 'add' ? 1 : 0}">${opt.comp === 'add' ? 'اتعوّضت' : 'رجّعها'}</button>` : ''}</div></li>`;
     };
     const byDay = (list, key) => {
       const g = new Map(); list.forEach(r => { const k = r[key] || r.created || ''; if (!g.has(k)) g.set(k, []); g.get(k).push(r); });
       return [...g].map(([k, l]) => `<li class="bday" style="cursor:default"><span>بوسطة استلمتها ${dd(k)}</span><span><span class="num">${fmt(l.length)}</span> أوردر · <span class="num">${fmt(l.reduce((s, r) => s + r.value, 0))}</span> ج</span></li>` + l.map(r => item(r)).join('')).join('');
     };
     const grp = (id, title, g, body, note) => `<details class="bgrp" data-g="${id}"${BO.open.has(id) ? ' open' : ''}><summary><span class="t">${title}</span><span class="s"><b class="num">${fmt(g.total)} ج</b><small><span class="num">${fmt(g.count)}</span> أوردر${g.items ? ' · <span class="num">' + fmt(g.items) + '</span> قطعة' : ''}</small></span></summary>${note ? `<p class="note">${note}</p>` : ''}<ul class="list blist">${g.count ? body : '<li class="empty">مفيش</li>'}</ul></details>`;
+    const lostL = d.lost.list.filter(r => !BO.comp.has(r.tn)), done = d.lost.list.filter(r => BO.comp.has(r.tn));
+    const lost = { count: lostL.length, total: lostL.reduce((s, r) => s + r.value, 0), list: lostL };
+    const doneBox = done.length ? `<details class="bdone"><summary><span class="num">${fmt(done.length)}</span> أوردر اتعوّض ومخفي · <span class="num">${fmt(done.reduce((s, r) => s + r.value, 0))}</span> ج</summary><ul class="list blist">${done.map(r => item(r, { date: 1, comp: 'undo' })).join('')}</ul></details>` : '';
     box.innerHTML =
       grp('deliver', 'لسه هتتسلم', d.toDeliver, byDay(d.toDeliver.list, 'picked'), 'فلوس هتدخل المحفظة لما العميل يستلم') +
       grp('returns', 'مرتجعات راجعة لك', d.returns, d.returns.list.map(r => item(r, { date: 1 })).join(''), 'بضاعة راجعة لك · القيمة دي قيمة الأوردر الأصلية مش فلوس هتدخل') +
       grp('notposted', 'اتسلمت ولسه ما دخلتش المحفظة', d.notPosted, d.notPosted.list.map(r => item(r, { date: 'del' })).join(''), 'العميل استلم بس بوسطة لسه ما سجلتهاش في المحفظة') +
-      grp('lost', 'ضايعة عند بوسطة', d.lost, d.lost.list.map(r => item(r, { date: 1 })).join(''), 'مش محسوبة في الإجمالي اللي فوق · راجع بوسطة على التعويض');
+      grp('lost', 'ضايعة عند بوسطة', lost, lost.list.map(r => item(r, { date: 1, comp: 'add' })).join(''), 'مش محسوبة في الإجمالي اللي فوق · راجع بوسطة على التعويض، ولما يتعوّض دوس "اتعوّضت"').replace(/<\/details>$/, doneBox + '</details>');
   }
   $('#b-groups').addEventListener('toggle', e => { const g = e.target.dataset && e.target.dataset.g; if (g) e.target.open ? BO.open.add(g) : BO.open.delete(g); }, true);
   $('#b-groups').addEventListener('click', e => {
     const c = e.target.closest('[data-copy]'); if (c) { e.stopPropagation(); copy(c.dataset.copy, 'اتنسخ رقم البوليصة ✓'); return; }
+    const k = e.target.closest('[data-comp]'); if (k) { e.stopPropagation(); compSet(k.dataset.comp, k.dataset.on === '1', k); return; }
     const li = e.target.closest('li[data-b]'); if (li) li.classList.toggle('on');
   });
   function bostaSample(){
