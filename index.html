@@ -322,7 +322,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     <div id="alerts2"></div>
     <div class="card adminonly" id="ccard">
       <h2>💰 تحويلات بوسطة</h2>
-      <p class="sub">كل تحويل والمفروض ينزلك فيه كام · دوس على التحويل وسجّل اللي نزل فعلًا</p>
+      <p class="sub">التحويل الجاي من بوسطة وهينزلك فيه كام · دوس عليه تشوف شحناته</p>
       <div id="c-body"><p class="empty">بنجيب التحويلات…</p></div>
       <div class="row-btns" style="margin-top:10px"><button class="abtn" id="c-sync">حدّث من بوسطة</button></div>
     </div>
@@ -1413,13 +1413,11 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if (!d) { box.innerHTML = `<p class="empty">${CA.err === 'old' ? 'محتاج تحط Money.gs و Code.gs الجداد في السكربت عشان الكارت ده يشتغل' : CA.err ? 'مقدرناش نجيب التحويلات: ' + esc(CA.err) : 'بنجيب التحويلات…'}</p>`; return; }
     if (!d.batches.length && !d.pending.length) { box.innerHTML = '<p class="empty">لسه مفيش تحويلات متسجلة · دوس «حدّث من بوسطة» أو من الشيت: 📦 Bosta ← 💰 حدّث تحويلات بوسطة دلوقتي</p>'; return; }
     const next = d.pending[0];
-    const pill = b => b.received === null ? '<span class="pill open">لسه ما اتسجلش</span>' : Math.abs(b.diff) <= 1 ? '<span class="pill ok">مظبوط ✓</span>' : `<span class="pill bad">${b.diff < 0 ? 'ناقص' : 'زيادة'} <span class="num">${fmt2(Math.abs(b.diff))}</span></span>`;
     box.innerHTML =
       `<div class="cpend"><span><small>ليك عند بوسطة ولسه ما اتحولش</small><br><b class="num">${fmt2(d.pendingTotal)}</b> <small>جنيه</small></span><span style="text-align:end"><small>${next ? 'التحويل الجاي ' + cday(next.date) : ''}</small><br><small>${next ? '<span class="num">' + fmt(d.pending.reduce((s, p) => s + p.n, 0)) + '</span> شحنة' : ''}</small></span></div>` +
-      (d.missing < -1 ? `<p class="rwarn" style="color:var(--critical);font-weight:700;margin:0 0 8px">⚠️ إجمالي الناقص في التحويلات: <span class="num">${fmt2(Math.abs(d.missing))}</span> ج</p>` : '') +
       `<ul class="list clist">` +
       d.pending.map(p => `<li data-cid="pending:${esc(p.date)}"><div class="who"><b>مستني التحويل · ${cday(p.date)}</b><small><span class="num">${fmt(p.del)}</span> اتسلم · <span class="num">${fmt(p.ret)}</span> رجع</small></div><div class="end"><b class="num">${fmt2(p.net)}</b><span class="pill open">جاي</span></div></li>`).join('') +
-      d.batches.map(b => `<li data-cid="${esc(b.id)}"><div class="who"><b>${cday(b.date)}</b><small><span class="num" dir="ltr">${esc(b.id)}</span> · <span class="num">${fmt(b.del)}</span> اتسلم · <span class="num">${fmt(b.ret)}</span> رجع</small></div><div class="end"><b class="num">${fmt2(b.net)}</b>${pill(b)}</div></li>`).join('') +
+      (d.pending.length ? '' : '<li class="empty">مفيش تحويل جاي دلوقتي</li>') +
       `</ul><p class="sub" style="margin:8px 0 0">${d.at ? 'آخر تحديث من بوسطة ' + new Date(d.at).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}${CA.err ? ' · مش متصل دلوقتي' : ''}</p>`;
   }
   $('#c-body').addEventListener('click', e => { const li = e.target.closest('li[data-cid]'); if (li) openCash(li.dataset.cid); });
