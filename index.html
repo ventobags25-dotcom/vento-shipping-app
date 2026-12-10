@@ -232,6 +232,11 @@ body[data-role=admin] .staffonly{display:none!important}
 .login[hidden]{display:none}
 .login form{width:100%;max-width:380px}
 .login h1{font-size:22px;font-weight:800;margin:0 0 4px}
+.login .pw{position:relative}
+.login .pw input{padding-right:48px}
+.login .eye{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;border-radius:10px}
+.login .eye svg{width:21px;height:21px}
+.login .eye .x{display:none}.login .eye[aria-pressed="true"] .x{display:inline}.login .eye[aria-pressed="true"] .o{display:none}
 .login input{font:inherit;font-size:16px;font-weight:600;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:10px 12px;width:100%}
 </style>
 </head>
@@ -417,9 +422,10 @@ body[data-role=admin] .staffonly{display:none!important}
     <h1>Vento</h1><p class="sub">ادخل باسم المستخدم والباسورد بتوعك</p>
     <div class="field" id="l-api-f"><label for="l-api">رابط السيستم</label><input type="url" id="l-api" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"><small>افتح اللينك اللي المدير بعتهولك، أو الزق الرابط هنا</small></div>
     <div class="field"><label for="l-u">اسم المستخدم</label><input id="l-u" dir="ltr" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
-    <div class="field"><label for="l-p">الباسورد</label><input id="l-p" type="password" dir="ltr" autocomplete="current-password" required></div>
+    <div class="field"><label for="l-p">الباسورد</label><div class="pw"><input id="l-p" type="password" dir="ltr" autocomplete="current-password" required><button type="button" class="eye" id="l-eye" aria-label="إظهار الباسورد" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="o" cx="12" cy="12" r="3"/><path class="x" d="M3 3l18 18M10.6 5.1A10.5 10.5 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div></div>
     <div class="row-btns"><button class="abtn pri" id="l-go" type="submit">دخول</button></div>
     <div class="msg err" id="l-msg"></div>
+    <p class="sub" style="margin:14px 0 0">نسيت الباسورد؟ كلّم المدير يعملك باسورد جديد.</p>
   </form>
 </div>
 
@@ -529,6 +535,7 @@ body[data-role=admin] .staffonly{display:none!important}
     $('#login').hidden = false;
   }
   function authLost(){ KEY = ''; LS.set('key', null); showLogin('محتاج تدخل باسم المستخدم والباسورد'); }
+  $('#l-eye').onclick = () => { const i = $('#l-p'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#l-eye').setAttribute('aria-pressed', show); $('#l-eye').setAttribute('aria-label', show ? 'إخفاء الباسورد' : 'إظهار الباسورد'); i.focus(); };
   $('#l-form').onsubmit = async e => {
     e.preventDefault();
     const msg = $('#l-msg'), btn = $('#l-go');
@@ -541,7 +548,7 @@ body[data-role=admin] .staffonly{display:none!important}
     try {
       const d = await apiPost('login', { u: $('#l-u').value.trim(), p: $('#l-p').value });
       if (d.error || !d.token) throw new Error(d.error || 'مقدرناش ندخل');
-      KEY = d.token; LS.set('key', KEY); $('#l-p').value = ''; $('#login').hidden = true; msg.textContent = '';
+      KEY = d.token; LS.set('key', KEY); $('#l-p').value = ''; $('#l-p').type = 'password'; $('#l-eye').setAttribute('aria-pressed', 'false'); $('#login').hidden = true; msg.textContent = '';
       toast('أهلاً ' + ((d.user && d.user.name) || '') + ' ✓');
       afterLogin();
     } catch (err) { msg.className = 'msg err'; msg.textContent = /fetch/i.test(err.message) ? 'مفيش إنترنت أو الرابط غلط' : err.message; }
