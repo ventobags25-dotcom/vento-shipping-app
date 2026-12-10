@@ -175,12 +175,21 @@ function auditSheet_() {
   return sh;
 }
 
+// بيحمي التاب بحيث صاحب الشيت بس اللي يعدّل. لو جوجل رفض، الشغل يكمل عادي والسبب يتكتب في Log
 function protectOwnerOnly_(sh, desc) {
-  const p = sh.protect().setDescription(desc);
-  const me = Session.getEffectiveUser();
-  p.addEditor(me);
-  p.removeEditors(p.getEditors().filter(x => x.getEmail() !== me.getEmail()));
-  if (p.canDomainEdit()) p.setDomainEdit(false);
+  try {
+    if (sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) return true;
+    const p = sh.protect().setDescription(desc);
+    let me = '';
+    try { me = Session.getEffectiveUser().getEmail(); } catch (e) {}
+    const others = p.getEditors().filter(x => x.getEmail() && x.getEmail() !== me);
+    if (others.length) p.removeEditors(others);
+    try { if (p.canDomainEdit()) p.setDomainEdit(false); } catch (e) {}
+    return true;
+  } catch (e) {
+    log_('auth', '', 'حماية تاب ' + sh.getName() + ': ' + (e.message || e));
+    return false;
+  }
 }
 
 function audit_(u, action, details) {
@@ -230,12 +239,14 @@ function setupAuth() {
   const ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive();
   let sh = usersSheet_();
   if (!sh) { ui.alert('مفيش تاب "المستخدمين". دوس "👥 لينكات التيم" الأول.'); return; }
+  if (sh.getMaxColumns() < 7) sh.insertColumnsAfter(sh.getMaxColumns(), 7 - sh.getMaxColumns());
   sh.getRange(1, 5, 1, 3).setValues([['اسم المستخدم', 'باسورد جديد', 'بصمة الباسورد (ما تلمسهاش)']])
     .setFontWeight('bold').setBackground('#111827').setFontColor('#fff');
   sh.setColumnWidth(5, 150); sh.setColumnWidth(6, 150);
   sh.getRange('E2:F200').setNumberFormat('@');
-  sh.hideColumns(7);
-  auditSheet_();
+  try { sh.hideColumns(7); } catch (e) {}
+  const au = auditSheet_();
+  const prot = protectOwnerOnly_(au, 'سجل النشاط: صاحب الشيت بس');
   const n = hashPending_();
   const props = PropertiesService.getScriptProperties();
   if (!legacyUntil_()) props.setProperty('LEGACY_UNTIL', String(Date.now() + LEGACY_DAYS * DAY));
@@ -247,6 +258,7 @@ function setupAuth() {
     '٣. ابعت لكل واحد اسمه والباسورد بتاعه، ولينك التطبيق من "👥 لينكات التيم".\n\n' +
     'الباسورد بيتشفّر لوحده أول ما الشخص يدخل، أو لما تدوس "🔐 تشفير الباسوردات دلوقتي".\n' +
     (n ? 'اتشفّر دلوقتي: ' + n + ' باسورد.\n' : '') +
+    (prot ? '' : '\n⚠️ جوجل ما سمحش بقفل تاب "سجل النشاط" لوحده. اقفله بإيدك: كليك يمين على التاب ← Protect sheet ← Only you.\n') +
     '\nالكود القديم واللينكات القديمة هيفضلوا شغالين لحد ' + until + '، وبعدها الدخول بالباسورد بس.');
 }
 
