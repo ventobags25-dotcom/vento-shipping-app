@@ -75,6 +75,8 @@ select,textarea,input[type=text],input[type=search],input[type=url],input[type=n
 .kpi .l{color:var(--text-2);font-size:12px;font-weight:700;display:flex;align-items:center;gap:7px}
 .kpi .v{font-size:23px;font-weight:800;margin-top:6px;letter-spacing:-.4px;line-height:1.2}
 .kpi .f{color:var(--muted);font-size:11.5px;margin-top:2px}
+.kbtn{font:inherit;text-align:start;cursor:pointer;width:100%;color:inherit}
+.kbtn[aria-pressed="true"]{outline:2px solid var(--critical);outline-offset:-2px}
 .kpi.hero{background:linear-gradient(135deg,#1f2937,#111827);color:#fff;border:0}
 .kpi.hero .l,.kpi.hero .f{color:#cbd5e1}
 .ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none}
@@ -857,12 +859,13 @@ body[data-role=admin] .staffonly{display:none!important}
     $('#skpi').innerHTML =
       `<div class="card kpi"><div class="l">المنتجات</div><div class="v num">${fmt(codes.size)}</div><div class="f"><span class="num">${fmt(items.length)}</span> لون</div></div>
        <div class="card kpi"><div class="l">القطع</div><div class="v num">${fmt(pieces)}</div><div class="f">في المخزن</div></div>
-       <div class="card kpi"><div class="l">محتاج متابعة</div><div class="v num" style="color:${low + zero ? 'var(--critical)' : 'inherit'}">${fmt(low + zero)}</div><div class="f"><span class="num">${zero}</span> خلص · <span class="num">${low}</span> ناقص</div></div>`;
-    const ch = [['all', 'الكل', items.length], ['low', 'ناقص', low], ['zero', 'خلص', zero]];
+       <button type="button" class="card kpi kbtn" id="sneed" aria-pressed="${STK.f === 'need'}"><div class="l">محتاج متابعة</div><div class="v num" style="color:${low + zero ? 'var(--critical)' : 'inherit'}">${fmt(low + zero)}</div><div class="f"><span class="num">${zero}</span> خلص · <span class="num">${low}</span> ناقص</div></button>`;
+    const ch = [['all', 'الكل', items.length], ['need', 'محتاج متابعة', low + zero], ['low', 'ناقص', low], ['zero', 'خلص', zero]];
     $('#schips').innerHTML = ch.map(c => `<button class="chip" data-f="${c[0]}" aria-pressed="${STK.f === c[0]}">${c[1]}<span class="c num">${c[2]}</span></button>`).join('');
 
     const q = STK.q.toLowerCase();
-    const shown = items.filter(i => (STK.f === 'all' || stState(i) === STK.f) &&
+    const fOk = i => STK.f === 'all' || (STK.f === 'need' ? !!stState(i) : stState(i) === STK.f);
+    const shown = items.filter(i => fOk(i) &&
       (!q || [i.code, i.name, i.color, i.v].some(x => String(x || '').toLowerCase().includes(q))));
     const groups = new Map();
     shown.forEach(i => { if (!groups.has(i.code)) groups.set(i.code, []); groups.get(i.code).push(i); });
@@ -889,6 +892,7 @@ body[data-role=admin] .staffonly{display:none!important}
 
   $('#sq').addEventListener('input', e => { STK.q = e.target.value.trim(); renderStock(); });
   $('#sbrands').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; STK.b = b.dataset.b; renderStock(); });
+  $('#skpi').addEventListener('click', e => { if (!e.target.closest('#sneed')) return; STK.f = STK.f === 'need' ? 'all' : 'need'; renderStock(); if (STK.f === 'need') $('#schips').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('#schips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; STK.f = b.dataset.f; renderStock(); });
   $('#slist').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) openMove(b.dataset.v); });
   $('#smoves').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) openMove(b.dataset.v); });
