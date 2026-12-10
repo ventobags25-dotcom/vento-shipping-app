@@ -7,15 +7,15 @@
  *   ١. بيقفل التابات الحساسة في شيت بوسطة (المستخدمين، Settings، سجل النشاط، Log، Bosta Data)
  *      وكل تابات شيت المخزن، بحيث صاحب الشيت بس اللي يعدّل بإيده.
  *      التطبيق بيفضل يسجل عادي لأنه بيكتب عن طريق السكربت (بصلاحية صاحب الشيت).
- *   ٢. بيعمل نسخة من شيت بوسطة وشيت المخزن كل يوم الساعة ٣ الفجر في فولدر على درايف،
- *      ويمسح النسخ اللي عدّى عليها أكتر من ٣٠ يوم.
+ *   ٢. بيعمل نسخة كل يوم الساعة ٣ الفجر من كل تابات شيت المخزن + المستخدمين وسجل النشاط،
+ *      في شيت اسمه "Vento · نسخ احتياطية"، ويمسح النسخ اللي عدّى عليها أكتر من ١٤ يوم.
  *   ٣. بيعرض مين معاه صلاحية على الملفين عشان تراجعهم.
  *
  * شيتات الشهر (اللي فيها الأوردرات) مش بتتقفل، عشان التيم بيكتب فيها.
  */
 
 const BACKUP_FOLDER = 'Vento · نسخ احتياطية';
-const BACKUP_KEEP_DAYS = 30;
+const BACKUP_KEEP_DAYS = 14;
 const BACKUP_HOUR = 3;
 
 function securitySetup() {
@@ -38,7 +38,7 @@ function securitySetup() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dailyBackup').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('dailyBackup').timeBased().everyDays(1).atHour(BACKUP_HOUR).inTimezone(TZ).create();
   let b;
-  try { b = dailyBackup(); out.push('', '💾 النسخ الاحتياطي: شغال كل يوم الساعة ' + BACKUP_HOUR + ' الفجر، ولسه عامل نسخة دلوقتي (' + b.copied + ' ملف) في فولدر "' + BACKUP_FOLDER + '" على درايف.'); }
+  try { b = dailyBackup(); out.push('', '💾 النسخ الاحتياطي: شغال كل يوم الساعة ' + BACKUP_HOUR + ' الفجر، ولسه عامل نسخة دلوقتي (' + b.copied + ' تاب) في شيت "' + BACKUP_FOLDER + '" على درايف:', b.url); }
   catch (e) { out.push('', '⚠️ النسخة الاحتياطية: ' + e.message); }
 
   // ٣. مين معاه صلاحية
@@ -66,30 +66,50 @@ function accessReport_(id, name) {
   } catch (e) { return '• ' + name + ': مش قادر أقرا الصلاحيات (' + e.message + ')'; }
 }
 
-function backupFolder_() {
-  const it = DriveApp.getFoldersByName(BACKUP_FOLDER);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
+// النسخة الاحتياطية بتتحفظ في شيت واحد اسمه "Vento · نسخ احتياطية" (بيتعمل لوحده أول مرة)،
+// وكل يوم بيتضاف فيه تابات بتاريخ اليوم. التابات اللي عدّى عليها أكتر من BACKUP_KEEP_DAYS بتتمسح.
+// (من غير صلاحيات درايف: بتستخدم صلاحية الشيتات بس)
+const BACKUP_CTRL_TABS = [USERS_TAB, AUDIT_TAB];   // Settings مش بتتنسخ عشان فيها مفاتيح بوسطة
+
+function backupSS_() {
+  const p = PropertiesService.getScriptProperties(), id = p.getProperty('BACKUP_ID');
+  if (id) { try { return SpreadsheetApp.openById(id); } catch (e) {} }
+  const bk = SpreadsheetApp.create(BACKUP_FOLDER);
+  p.setProperty('BACKUP_ID', bk.getId());
+  return bk;
 }
 
 // بيشتغل لوحده كل يوم (ومن القائمة: 💾 نسخة احتياطية دلوقتي)
 function dailyBackup() {
-  const folder = backupFolder_(), stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH.mm');
-  const files = [SpreadsheetApp.getActive()];
-  try { files.push(stockSS_()); } catch (e) { log_('backup', '', 'شيت المخزن: ' + e.message); }
+  const bk = backupSS_(), stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const src = [];
+  try { stockSS_().getSheets().forEach(sh => src.push(['المخزن', sh])); } catch (e) { log_('backup', '', 'شيت المخزن: ' + e.message); }
+  const ss = SpreadsheetApp.getActive();
+  BACKUP_CTRL_TABS.forEach(n => { const sh = ss.getSheetByName(n); if (sh) src.push(['بوسطة', sh]); });
   let copied = 0;
-  files.forEach(ss => { DriveApp.getFileById(ss.getId()).makeCopy(ss.getName() + ' · ' + stamp, folder); copied++; });
-  // النسخ الأقدم من ٣٠ يوم تتمسح (بتروح سلة المهملات، وتفضل هناك ٣٠ يوم كمان)
-  const cut = Date.now() - BACKUP_KEEP_DAYS * DAY, it = folder.getFiles();
+  src.forEach(([file, sh]) => {
+    const name = (stamp + ' · ' + file + ' · ' + sh.getName()).slice(0, 99);
+    const old = bk.getSheetByName(name); if (old) bk.deleteSheet(old);
+    const c = sh.copyTo(bk).setName(name);
+    const r = sh.getLastRow(), col = sh.getLastColumn();
+    if (r && col) c.getRange(1, 1, r, col).setValues(sh.getRange(1, 1, r, col).getValues());   // أرقام بس من غير معادلات
+    copied++;
+  });
+  // التابات القديمة تتمسح
+  const cut = Utilities.formatDate(new Date(Date.now() - BACKUP_KEEP_DAYS * DAY), TZ, 'yyyy-MM-dd');
   let removed = 0;
-  while (it.hasNext()) { const f = it.next(); if (f.getDateCreated().getTime() < cut) { f.setTrashed(true); removed++; } }
-  log_('backup', '', 'نسخة احتياطية: ' + copied + ' ملف، اتمسح ' + removed + ' قديم');
-  return { copied: copied, removed: removed };
+  bk.getSheets().forEach(sh => {
+    const m = /^(\d{4}-\d{2}-\d{2}) · /.exec(sh.getName());
+    if ((m && m[1] < cut) || (!m && bk.getSheets().length > 1)) { bk.deleteSheet(sh); if (m) removed++; }
+  });
+  log_('backup', '', 'نسخة احتياطية: ' + copied + ' تاب، اتمسح ' + removed + ' قديم');
+  return { copied: copied, removed: removed, url: bk.getUrl() };
 }
 
 function backupNow() {
   const ui = SpreadsheetApp.getUi();
   try {
     const b = dailyBackup();
-    ui.alert('✅ عملت نسخة من ' + b.copied + ' ملف في فولدر "' + BACKUP_FOLDER + '" على درايف.' + (b.removed ? '\nومسحت ' + b.removed + ' نسخة قديمة.' : ''));
+    ui.alert('✅ عملت نسخة من ' + b.copied + ' تاب في شيت "' + BACKUP_FOLDER + '" على درايف.' + (b.removed ? '\nومسحت ' + b.removed + ' تاب قديم.' : '') + '\n\n' + b.url);
   } catch (e) { ui.alert('❌ ' + e.message); }
 }
