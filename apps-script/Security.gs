@@ -91,6 +91,8 @@ function dailyBackup() {
     const name = (stamp + ' · ' + file + ' · ' + sh.getName()).slice(0, 99);
     const old = bk.getSheetByName(name); if (old) bk.deleteSheet(old);
     const c = sh.copyTo(bk).setName(name);
+    // القوايم المنسدلة اللي بتشاور على تابات تانية بتبوظ في ملف النسخ، فنشيلها من النسخة بس
+    c.getRange(1, 1, c.getMaxRows(), c.getMaxColumns()).clearDataValidations();
     const r = sh.getLastRow(), col = sh.getLastColumn();
     if (r && col) c.getRange(1, 1, r, col).setValues(sh.getRange(1, 1, r, col).getValues());   // أرقام بس من غير معادلات
     copied++;
