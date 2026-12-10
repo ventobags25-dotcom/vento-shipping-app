@@ -11,6 +11,7 @@
  *   والمدير بس يختار الكود واللون الصح.
  * • المرتجعات اللي لسه في الطريق بتظهر تحت "جاية في الطريق" للعلم بس.
  * • خدمة العملاء بيشوفوا "جاية في الطريق" بس (مشاهدة من غير تعديل).
+ * • مرتجعات المناديب الخاصين (Couriers.gs) بتظهر في نفس الكارت برقم زي CUR569.
  *
  * الخصم من المخزن لسه من البوليصة زي ما هو (مش أوتوماتيك).
  */
@@ -116,17 +117,24 @@ function retBosta_() {
   return out;
 }
 
+// مرتجعات المناديب الخاصين (Couriers.gs) — لو الملف مش موجود بترجع فاضية
+function retCur_() {
+  try { return typeof curReturns_ === 'function' ? curReturns_() : { arrived: [], coming: [] }; }
+  catch (e) { log_('returns', '', 'المناديب: ' + (e.message || e)); return { arrived: [], coming: [] }; }
+}
+
 // اللي بيروح للتطبيق مع بيانات المخزن
 function returnsFor_(u, ss, d) {
   if (u && u.role === 'cs') {   // خدمة العملاء: يشوفوا اللي جاي في الطريق بس، من غير أي تعديل
-    try { return { viewOnly: true, coming: retBosta_().coming }; }
+    try { return { viewOnly: true, coming: retBosta_().coming.concat(retCur_().coming) }; }
     catch (e) { return { viewOnly: true, error: String(e.message || e) }; }
   }
   if (!retCan_(u)) return null;
   try {
     const byCode = {};
     d.items.forEach(it => { (byCode[String(it.code).toUpperCase()] = byCode[String(it.code).toUpperCase()] || []).push(it); });
-    const b = retBosta_(), dn = retDone_(ss);
+    const b = retBosta_(), cu = retCur_(), dn = retDone_(ss);
+    b.arrived = b.arrived.concat(cu.arrived); b.coming = b.coming.concat(cu.coming);
     const arrived = b.arrived.filter(r => !dn.done[r.tn]).map(r => {
       const lines = retParse_(r.desc, byCode);
       return Object.assign({}, r, { lines: lines, mismatch: r.count && r.count !== lines.length ? r.count : 0 });

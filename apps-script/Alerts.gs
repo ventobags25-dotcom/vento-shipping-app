@@ -7,6 +7,7 @@
  *   1) المخزون: أي لون رصيده نزل تحت حد التنبيه أو خلص.
  *   2) الشحنات الضايعة: أي شحنة بوسطة حطتها "ضايعة" أو "تالفة".
  *   3) المرتجعات المتأخرة: مرتجع بقاله أكتر من RETURN_STUCK_DAYS يوم (افتراضي 7) ولسه ما رجعش.
+ *   4) المناديب الخاصين: طرد بقاله أكتر من COURIER_LATE_DAYS يوم (افتراضي 2) عند المندوب (Couriers.gs).
  *
  * نفس التنبيهات بتظهر على التطبيق للتيم (كل واحد حسب صلاحيته) من alertsData_.
  * ومع كل تشييك بيحدّث تحويلات بوسطة (Money.gs).
@@ -102,6 +103,23 @@ function alertsRun(silent) {
     }
   } catch (e) { log_('alerts', '', 'بوسطة: ' + (e.message || e)); }
 
+  // ---------- 4) المناديب الخاصين (Couriers.gs): طرود متأخرة عند المندوب ----------
+  try {
+    const cs = typeof curStateGet_ === 'function' ? curStateGet_() : null;
+    if (cs) {
+      const late = cs.late || [];
+      out.curLate = late.length;
+      const seen = new Set(JSON.parse(props.getProperty('ALERT_CUR') || '[]'));
+      const fresh = late.filter(x => !seen.has(x.code));
+      props.setProperty('ALERT_CUR', JSON.stringify(late.map(x => x.code)));
+      if (fresh.length && !silent) {
+        sections.push(alertTable_('🛵 طرود متأخرة عند المناديب (' + fresh.length + ')', ['الكود', 'العميل', 'المنطقة', 'المندوب', 'الحالة', 'بقالها'],
+          fresh.map(x => ['<b>' + x.code + '</b>', x.name, x.area || x.gov, x.cur, x.st, '<b style="color:#b91c1c">' + x.age + ' يوم</b>'])));
+        wa.push('🛵 متأخرة عند المناديب: ' + fresh.slice(0, 8).map(x => x.name + ' (' + x.age + 'ي)').join('، ') + (fresh.length > 8 ? '…' : ''));
+      }
+    }
+  } catch (e) { log_('alerts', '', 'المناديب: ' + (e.message || e)); }
+
   // تحويلات بوسطة: بتتحدث مع كل تشييك (Money.gs)
   try { if (typeof cashSync_ === 'function') cashSync_(150000); } catch (e) { log_('alerts', '', 'التحويلات: ' + (e.message || e)); }
 
@@ -168,7 +186,10 @@ function alertsData_(key) {
     try { c.put(ck, JSON.stringify(all), 300); } catch (e) {}
   }
   const r = u.role;
+  let cur = null;
+  try { const cs = typeof curStateGet_ === 'function' ? curStateGet_() : null; if (cs) cur = { late: cs.late || [], refused: cs.refused || [], days: Number(getSetting_('COURIER_LATE_DAYS')) || 2 }; } catch (e) {}
   return {
+    cur: ['admin', 'cs'].indexOf(r) !== -1 ? cur : null,
     at: all.at, days: all.days,
     stock: ['admin', 'wh', 'cs'].indexOf(r) !== -1 ? all.stock : [],
     lost: ['admin', 'cs'].indexOf(r) !== -1 ? all.lost : [],
