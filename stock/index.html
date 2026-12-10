@@ -526,6 +526,15 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     const R = STK.d && (STK.d.returns || (!API && ['admin', 'wh'].includes(USER.role) ? (STK.retDemo = STK.retDemo || retSample()) : null));
     const tab = $('nav.tabs button[data-go="stock"]');
     if (!R) { box.innerHTML = ''; if (tab) tab.dataset.badge = ''; return; }
+    if (R.viewOnly) {
+      if (tab) tab.dataset.badge = '';
+      const c = R.coming || [];
+      box.innerHTML = `<div class="card rcard"><h2>مرتجعات جاية في الطريق <span class="rbadge num">${fmt(c.length)}</span></h2>
+        <p class="sub">${R.error ? 'مقدرناش نجيب المرتجعات من بوسطة دلوقتي' : c.length ? 'للعلم بس: دي المرتجعات اللي بوسطة راجعة بيها للمخزن' : 'مفيش مرتجعات في الطريق دلوقتي'}</p>
+        ${c.length ? `<details><summary>اعرض المرتجعات</summary><ul class="list">${c.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.state, r.customer, r.desc].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></details>` : ''}
+      </div>`;
+      return;
+    }
     if (R.error) { box.innerHTML = `<div class="card"><p class="sub" style="margin:0">مقدرناش نجيب المرتجعات من بوسطة دلوقتي: ${esc(R.error)}</p></div>`; return; }
     const a = R.arrived || [], c = R.coming || [], rc = R.recent || [];
     if (tab) tab.dataset.badge = a.length || '';
@@ -539,7 +548,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     </div>`;
   }
   function openReturn(tn){
-    const R = STK.d && (STK.d.returns || STK.retDemo); const r = R && (R.arrived || []).find(x => x.tn === tn); if (!r) return;
+    const R = STK.d && (STK.d.returns || STK.retDemo); if (!R || R.viewOnly) return; const r = R && (R.arrived || []).find(x => x.tn === tn); if (!r) return;
     const admin = !!R.canResolve, items = STK.d.items || [];
     const opts = code => { const l = items.filter(i => !code || String(i.code).toUpperCase() === String(code).toUpperCase()); return (l.length ? l : items).map(i => `<option value="${esc(i.v)}">${esc(i.v)} · ${esc(i.name || '')}</option>`).join(''); };
     $('#sheet').innerHTML = `<div class="grab"></div>

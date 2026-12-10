@@ -80,7 +80,7 @@ function stockData_(key, quiet) {
   if (!quiet) auditOnce_(u, 'فتح المخزن', '', 30);
   const ss = stockSS_(), d = stockRead_(ss);
   return {
-    returns: returnsFor_(u, ss, d),   // المرتجعات اللي وصلت ومحتاجة استلام (Returns.gs) — للمخزن والمدير
+    returns: returnsFor_(u, ss, d),   // المرتجعات اللي وصلت ومحتاجة استلام (Returns.gs) — للمخزن والمدير، وخدمة العملاء يشوفوا الجاي بس
     user: u,
     can: { move: stockCan_(u, 'move'), codes: stockCan_(u, 'codes') },
     palette: d.palette,
