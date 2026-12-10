@@ -349,6 +349,10 @@ body[data-role=admin] .staffonly{display:none!important}
       <div class="msg" id="s-msg"></div>
     </div>
     <div class="card">
+      <h2>تطبيق المخزن</h2><p class="sub">المخزن كمان ليه تطبيق لوحده، متصل بنفس الشيت. افتحه من هنا مرة وهو هياخد الربط تلقائياً، وبعدها نزّله على الشاشة الرئيسية</p>
+      <div class="row-btns"><a class="abtn pri" id="to-stock" href="stock/">فتح تطبيق المخزن</a></div>
+    </div>
+    <div class="card">
       <h2>الشكل</h2>
       <div class="switch"><span>الوضع الليلي</span><div class="seg" id="theme"><button data-t="light">فاتح</button><button data-t="dark">غامق</button><button data-t="auto">تلقائي</button></div></div>
     </div>
@@ -783,6 +787,8 @@ body[data-role=admin] .staffonly{display:none!important}
     msg.className = 'msg ' + (MODE === 'live' ? 'ok' : 'err');
     msg.textContent = MODE === 'live' ? `اتربط ✓ · ${fmt(ALL.length)} أوردر` : 'الربط مش شغال — اتأكد من الرابط والكود';
   };
+
+  $('#to-stock').onclick = e => { e.currentTarget.href = 'stock/' + (API ? '?api=' + encodeURIComponent(API) + '&key=' + encodeURIComponent(KEY) : ''); };
 
   // ---------- install (PWA) ----------
   let deferred;
