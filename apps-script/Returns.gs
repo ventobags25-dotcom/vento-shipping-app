@@ -1,0 +1,168 @@
+/**
+ * Vento — استلام المرتجعات في المخزن
+ * ------------------------------------------------------------------
+ * ملف جديد جنب Code.gs و Stock.gs و Auth.gs و Security.gs.
+ *
+ * • لما بوسطة تسجّل إن المرتجع "رجع للبيزنس"، بيظهر في التطبيق (تاب المخزن) في كارت "مرتجعات وصلت".
+ * • عامل المخزن (أو المدير) يفتحه، يعلّم القطع اللي وصلت سليمة، ويدوس "استلمت".
+ *   → كل قطعة سليمة بتتسجل "وارد" في الحركة بملاحظة "مرتجع <البوليصة>" وتدخل الرصيد.
+ *   → القطع اللي ما وصلتش أو تالفة ما بتدخلش، وبتتكتب في تاب "المرتجعات" عشان المدير يراجعها.
+ * • القطعة اللي السيستم مش متأكد من كودها أو لونها (ملتزمين بالكود): العامل ما يقدرش يدخلها،
+ *   والمدير بس يختار الكود واللون الصح.
+ * • المرتجعات اللي لسه في الطريق بتظهر تحت "جاية في الطريق" للعلم بس.
+ *
+ * الخصم من المخزن لسه من البوليصة زي ما هو (مش أوتوماتيك).
+ */
+
+const RET_TAB = 'المرتجعات';
+const RET_HEAD = ['البوليصة', 'النوع', 'العميل', 'رجعت لبوسطة', 'الحالة', 'اللي دخل المخزن', 'اللي ما دخلش', 'ملاحظة', 'استلمها', 'وقت الاستلام'];
+const RET_OPEN_STATES = ['10', '11', '20', '21', '22', '23', '24', '25', '30', '40', '41', '42', '43', '44', '47'];
+const RET_TYPES = { 'Return to Origin': 'مرتجع', 'Customer Return Pickup': 'استرجاع من العميل', 'Exchange': 'استبدال' };
+
+function retCan_(u) { return !!u && (u.role === 'admin' || u.role === 'wh'); }
+
+// أول مرة بيشتغل: بيعرض المرتجعات اللي رجعت من ٣ أيام وطالع (مش كل المرتجعات القديمة)
+function retFrom_() {
+  const p = PropertiesService.getScriptProperties();
+  let v = Number(p.getProperty('RETURNS_FROM'));
+  if (!v) { v = Date.now() - 3 * DAY; p.setProperty('RETURNS_FROM', String(v)); }
+  return v;
+}
+
+function retSheet_(ss) {
+  let sh = ss.getSheetByName(RET_TAB);
+  if (sh) return sh;
+  sh = ss.insertSheet(RET_TAB);
+  sh.getRange(1, 1, 1, RET_HEAD.length).setValues([RET_HEAD]).setFontWeight('bold').setBackground('#111827').setFontColor('#fff');
+  sh.setFrozenRows(1); sh.setRightToLeft(true);
+  sh.getRange('A:A').setNumberFormat('@');
+  try { protectOwnerOnly_(sh, 'المرتجعات: بتتسجل من التطبيق'); } catch (e) {}
+  return sh;
+}
+
+function retDone_(ss) {
+  const sh = retSheet_(ss), done = {}, recent = [];
+  if (sh.getLastRow() < 2) return { done: done, recent: recent };
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, RET_HEAD.length).getValues();
+  rows.forEach(r => { if (String(r[0]).trim()) done[String(r[0]).trim()] = 1; });
+  rows.slice(-30).reverse().forEach(r => recent.push({
+    tn: String(r[0]), type: r[1], customer: r[2], status: r[4], inn: r[5], out: r[6], note: r[7], by: r[8],
+    at: r[9] instanceof Date ? r[9].toISOString() : ''
+  }));
+  return { done: done, recent: recent };
+}
+
+// ---------- قراءة القطع من وصف الأوردر ----------
+function retColorNum_(c) { const m = /^0*(\d+)#$/.exec(String(c || '').trim()); return m ? m[1] : null; }
+
+function retParse_(desc, byCode) {
+  const parts = String(desc || '').split(/\s\+\s/).map(s => s.trim()).filter(Boolean);
+  return parts.map(part => {
+    const line = { text: part, v: '', code: '', color: '', why: '' };
+    const m = /SKU\s*[:#]?\s*([A-Za-z0-9]+(?:-[A-Za-z0-9]+)?)/i.exec(part);
+    if (!m) { line.why = 'مفيش كود في الوصف'; return line; }
+    const code = m[1].toUpperCase();
+    line.code = code;
+    const list = byCode[code];
+    if (!list) { line.why = 'الكود ' + code + ' مش موجود في المخزن'; return line; }
+    const before = part.slice(0, m.index), nums = before.match(/(\d+)\s*#/g);
+    let hit;
+    if (nums) {
+      const n = String(Number(nums[nums.length - 1].replace(/\D/g, '')));
+      hit = list.filter(it => retColorNum_(it.color) === n);
+    } else {
+      const low = part.toLowerCase();
+      hit = list.filter(it => !retColorNum_(it.color) && new RegExp('(^|[^a-z])' + it.color.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)').test(low));
+      if (hit.length > 1) { const L = Math.max.apply(null, hit.map(h => h.color.length)); hit = hit.filter(h => h.color.length === L); }
+    }
+    if (hit.length === 1) { line.v = hit[0].v; line.color = hit[0].color; }
+    else line.why = 'اللون مش واضح للكود ' + code;
+    return line;
+  });
+}
+
+// ---------- القائمة من بوسطة (متخزنة ٣ دقايق) ----------
+function retBosta_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('RET_BOSTA');
+  if (hit) return JSON.parse(hit);
+  const from = retFrom_();
+  const when = x => { const t = new Date(x.updatedAt || x.createdAt).getTime(); return isNaN(t) ? 0 : t; };
+  const desc = x => ((x.specs && x.specs.packageDetails && x.specs.packageDetails.description) || '').trim();
+  const cnt = x => (x.specs && x.specs.packageDetails && x.specs.packageDetails.itemsCount) || 0;
+  const name = x => ((x.receiver && (x.receiver.fullName || x.receiver.firstName)) || '').replace(/["\s]+/g, ' ').trim();
+
+  const arrived = [];
+  bostaSearch_(['46'], 2).forEach(x => {
+    const t = x.type && x.type.value;
+    if (!RET_TYPES[t] || when(x) < from) return;
+    let d = desc(x), n = cnt(x);
+    if (t === 'Customer Return Pickup') {
+      const det = getDelivery_(x.trackingNumber) || {}, rs = det.returnSpecs && det.returnSpecs.packageDetails;
+      if (rs) { d = (rs.description || '').trim(); n = rs.itemsCount || n; }
+    }
+    if (t === 'Exchange') { const m = /المرتجع\s*([^)]*)\)/.exec(d); d = m ? m[1].trim() : ''; n = 1; }
+    arrived.push({ tn: String(x.trackingNumber), type: RET_TYPES[t], customer: name(x), at: new Date(when(x)).toISOString(), desc: d, count: n });
+  });
+
+  const coming = [];
+  bostaSearch_(RET_OPEN_STATES, 2).forEach(x => {
+    const t = x.type && x.type.value;
+    if (t !== 'Return to Origin' && t !== 'Customer Return Pickup') return;
+    coming.push({ tn: String(x.trackingNumber), type: RET_TYPES[t], customer: name(x), state: BOSTA_STATE_AR[x.state && x.state.code] || '', desc: desc(x), count: cnt(x) });
+  });
+  const out = { arrived: arrived, coming: coming };
+  try { cache.put('RET_BOSTA', JSON.stringify(out), 180); } catch (e) {}
+  return out;
+}
+
+// اللي بيروح للتطبيق مع بيانات المخزن
+function returnsFor_(u, ss, d) {
+  if (!retCan_(u)) return null;
+  try {
+    const byCode = {};
+    d.items.forEach(it => { (byCode[String(it.code).toUpperCase()] = byCode[String(it.code).toUpperCase()] || []).push(it); });
+    const b = retBosta_(), dn = retDone_(ss);
+    const arrived = b.arrived.filter(r => !dn.done[r.tn]).map(r => {
+      const lines = retParse_(r.desc, byCode);
+      return Object.assign({}, r, { lines: lines, mismatch: r.count && r.count !== lines.length ? r.count : 0 });
+    });
+    return { arrived: arrived, coming: b.coming, recent: dn.recent, canResolve: u.role === 'admin' };
+  } catch (e) {
+    log_('returns', '', String(e.message || e));
+    return { error: String(e.message || e) };
+  }
+}
+
+// ---------- تأكيد الاستلام ----------
+// body: { tn, got: [true/false لكل سطر], pick: { رقم السطر: "كود لون" } (للمدير بس), note }
+function returnConfirm_(u, ss, body) {
+  if (!retCan_(u)) return { error: 'استلام المرتجعات للمخزن والمدير بس' };
+  const tn = String(body.tn || '').trim();
+  const d = stockRead_(ss), dn = retDone_(ss);
+  if (dn.done[tn]) return { error: 'المرتجع ده اتسجل قبل كده' };
+  const r = (returnsFor_(u, ss, d) || {}).arrived;
+  const rec = (r || []).find(x => x.tn === tn);
+  if (!rec) return { error: 'المرتجع ده مش في قايمة اللي وصلوا' };
+  const got = Array.isArray(body.got) ? body.got : [], pick = body.pick || {}, note = String(body.note || '').slice(0, 300);
+  const inn = [], out = [], rows = [], bal = {};
+  rec.lines.forEach((ln, i) => {
+    let v = ln.v;
+    if (!v && u.role === 'admin' && pick[i]) v = String(pick[i]).trim();
+    const it = v && d.byV[v];
+    if (got[i] && it) {
+      bal[v] = (bal[v] == null ? it.qty : bal[v]) + 1;
+      rows.push([new Date(), it.code, it.color, 'وارد', 1, bal[v], u.name, 'مرتجع ' + tn]);
+      inn.push(it.v);
+    } else out.push((it ? it.v : ln.text) + (got[i] ? ' (مش متعرف)' : ' (ما وصلتش/تالفة)'));
+  });
+  if (rows.length) {
+    const ms = ss.getSheetByName(ST_MOVES), start = ms.getLastRow() + 1;
+    ms.getRange(start, 2, rows.length, 1).setNumberFormat('@');
+    ms.getRange(start, 1, rows.length, 8).setValues(rows);
+  }
+  const status = !out.length ? 'استلمت كامل' : inn.length ? 'استلمت ناقص' : 'ما دخلش حاجة';
+  retSheet_(ss).appendRow([tn, rec.type, rec.customer, rec.at ? new Date(rec.at) : '', status, inn.join('، '), out.join('، '), note, u.name, new Date()]);
+  audit_(u, 'استلام مرتجع', tn + ' · ' + status + (inn.length ? ' · دخل: ' + inn.join('، ') : '') + (out.length ? ' · ما دخلش: ' + out.join('، ') : '') + (note ? ' · ' + note : ''));
+  if (out.length) notifyOwner_('📦 Vento: مرتجع وصل ناقص أو فيه مشكلة', 'البوليصة: ' + tn + '\nاستلمه: ' + u.name + '\nما دخلش المخزن: ' + out.join('، ') + (note ? '\nملاحظة: ' + note : ''));
+  return { ok: true, status: status, added: inn.length };
+}

@@ -223,6 +223,20 @@ body[data-role=admin] .staffonly{display:none!important}
 .login .eye svg{width:21px;height:21px}
 .login .eye .x{display:none}.login .eye[aria-pressed="true"] .x{display:inline}.login .eye[aria-pressed="true"] .o{display:none}
 .login input{font:inherit;font-size:16px;font-weight:600;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:10px 12px;width:100%}
+
+/* المرتجعات */
+.rcard.has{border-color:var(--s1);box-shadow:0 0 0 1px var(--s1) inset}
+.rcard h2{display:flex;align-items:center;gap:8px}
+.rbadge{background:var(--s1);color:#fff;border-radius:999px;font-size:12px;padding:1px 9px}
+.rcard details{border-top:1px solid var(--grid);margin-top:8px}
+.rcard summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--text-2);padding:10px 2px}
+.rline{display:flex;align-items:flex-start;gap:10px;padding:11px 2px;border-bottom:1px solid var(--grid)}
+.rline input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--s1)}
+.rline .t{flex:1;min-width:0}.rline .t b{display:block;font-size:14px}.rline .t small{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.rline select{margin-top:6px}
+.rwarn{background:var(--warn-bg);color:#a86f00;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:700;margin:0 0 10px}
+nav.tabs button{position:relative}
+nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge);position:absolute;top:2px;inset-inline-start:calc(50% + 6px);background:var(--critical);color:#fff;font-size:10.5px;font-weight:800;border-radius:999px;padding:0 5px;line-height:16px;min-width:16px;text-align:center}
 </style>
 </head>
 <body data-role="admin">
@@ -241,6 +255,7 @@ body[data-role=admin] .staffonly{display:none!important}
   <!-- ===== المخزن ===== -->
   <section data-view="stock">
     <div class="banner" id="serr" hidden></div>
+    <div id="sret"></div>
     <div class="chips bchips" id="sbrands" style="padding:0 0 10px"></div>
     <div class="grid k3" id="skpi"></div>
     <div class="search">
@@ -497,10 +512,68 @@ body[data-role=admin] .staffonly{display:none!important}
     return d;
   }
 
+
+  // ---------- المرتجعات: العامل يأكد إنها وصلت فتدخل المخزن ----------
+  function retSample(){
+    return { canResolve: USER.role === 'admin', arrived: [
+      { tn: '7302200011', type: 'مرتجع', customer: 'منى إبراهيم', at: new Date().toISOString(), count: 1, lines: [{ text: 'Kipling Sling Crossbody Black SKU 2435', v: (STK.d.items[0] || {}).v || '2435 Black', code: '2435', color: 'Black' }] },
+      { tn: '7302200019', type: 'استرجاع من العميل', customer: 'يوسف خالد', at: new Date().toISOString(), count: 3, lines: [{ text: 'AOLONG Mini Crossbody 2# SKU 5043#', v: (STK.d.items[1] || {}).v || '5043 2#', code: '5043', color: '2#' }, { text: 'Modern Backpack Kipling', v: '', why: 'مفيش كود في الوصف' }] }],
+      coming: [{ tn: '3419122908', type: 'مرتجع', customer: 'Amr', state: 'مع المندوب', desc: 'AOLONG Printed Backpack Bag 2# 35*25 SKU 0228X', count: 1 }],
+      recent: [{ tn: '2306239858', type: 'مرتجع', status: 'استلمت كامل', inn: '5043 1#، 5043 2#', out: '', by: 'أحمد', at: new Date().toISOString() }] };
+  }
+  function renderReturns(){
+    const box = $('#sret'); if (!box) return;
+    const R = STK.d && (STK.d.returns || (!API && ['admin', 'wh'].includes(USER.role) ? (STK.retDemo = STK.retDemo || retSample()) : null));
+    const tab = $('nav.tabs button[data-go="stock"]');
+    if (!R) { box.innerHTML = ''; if (tab) tab.dataset.badge = ''; return; }
+    if (R.error) { box.innerHTML = `<div class="card"><p class="sub" style="margin:0">مقدرناش نجيب المرتجعات من بوسطة دلوقتي: ${esc(R.error)}</p></div>`; return; }
+    const a = R.arrived || [], c = R.coming || [], rc = R.recent || [];
+    if (tab) tab.dataset.badge = a.length || '';
+    const when = s => s ? new Date(s).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    box.innerHTML = `<div class="card rcard${a.length ? ' has' : ''}">
+      <h2>مرتجعات وصلت <span class="rbadge num">${fmt(a.length)}</span></h2>
+      <p class="sub">${a.length ? 'دوس على المرتجع، علّم القطع اللي وصلت سليمة، ودوس «استلمت» عشان تدخل المخزن' : 'مفيش مرتجعات مستنية استلام دلوقتي'}</p>
+      ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small></div><div class="end"><span class="pill open">استلام</span></div></li>`).join('')}</ul>` : ''}
+      ${c.length ? `<details><summary>جاية في الطريق من بوسطة (${fmt(c.length)})</summary><ul class="list">${c.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.state, r.customer, r.desc].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></details>` : ''}
+      ${rc.length ? `<details><summary>اتسجلت قريب</summary><ul class="list">${rc.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.status)}</b><small style="white-space:normal">${esc([r.by, r.inn ? 'دخل: ' + r.inn : '', r.out ? 'ما دخلش: ' + r.out : '', r.note].filter(Boolean).join(' · '))}</small></div><div class="end"><small>${when(r.at)}</small></div></li>`).join('')}</ul></details>` : ''}
+    </div>`;
+  }
+  function openReturn(tn){
+    const R = STK.d && (STK.d.returns || STK.retDemo); const r = R && (R.arrived || []).find(x => x.tn === tn); if (!r) return;
+    const admin = !!R.canResolve, items = STK.d.items || [];
+    const opts = code => { const l = items.filter(i => !code || String(i.code).toUpperCase() === String(code).toUpperCase()); return (l.length ? l : items).map(i => `<option value="${esc(i.v)}">${esc(i.v)} · ${esc(i.name || '')}</option>`).join(''); };
+    $('#sheet').innerHTML = `<div class="grab"></div>
+      <h2 style="margin:0 0 2px;font-size:17px">مرتجع <span class="num">${esc(r.tn)}</span></h2>
+      <p class="sub" style="margin:0 0 12px">${esc(r.type)} · ${esc(r.customer || '')}</p>
+      ${r.mismatch ? `<p class="rwarn">بوسطة كاتبة إن فيه <span class="num">${fmt(r.mismatch)}</span> قطعة، والوصف فيه <span class="num">${fmt(r.lines.length)}</span>. عدّ اللي في الكرتونة كويس.</p>` : ''}
+      <p class="sub" style="font-weight:700;margin:0 0 4px">علّم القطع اللي وصلت سليمة:</p>
+      ${r.lines.map((l, i) => `<label class="rline"><input type="checkbox" data-i="${i}" ${l.v ? 'checked' : admin ? '' : 'disabled'}><span class="t"><b>${l.v ? esc(l.v) : 'قطعة مش متعرفة'}</b><small>${esc(l.text)}</small>${!l.v ? (admin ? `<small style="color:var(--critical)">${esc(l.why || '')} · اختار الكود واللون الصح:</small><select data-pick="${i}"><option value="">— اختار —</option>${opts(l.code)}</select>` : `<small style="color:var(--critical)">${esc(l.why || '')} · المدير هيختار الكود الصح، سيبها جنب</small>`) : ''}</span></label>`).join('')}
+      <div class="field" style="margin-top:12px"><label for="r-note">ملاحظة (لو فيه قطعة ناقصة أو تالفة)</label><input type="text" id="r-note" placeholder="مثلاً: الشنطة السودا مقطوعة" autocomplete="off"></div>
+      <div class="row-btns"><button class="abtn pri" id="r-save">استلمت</button><button class="abtn" id="close">قفل</button></div>
+      <div class="msg" id="r-msg"></div>`;
+    $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); history.pushState({ sheet: 1 }, '');
+    $('#close').onclick = () => closeSheet();
+    $$('#sheet select[data-pick]').forEach(s => s.onchange = () => { const cb = $(`#sheet input[data-i="${s.dataset.pick}"]`); cb.checked = !!s.value; });
+    $('#r-save').onclick = async () => {
+      const got = r.lines.map((l, i) => !!$(`#sheet input[data-i="${i}"]`).checked), pick = {};
+      $$('#sheet select[data-pick]').forEach(s => { if (s.value) pick[s.dataset.pick] = s.value; });
+      if (admin && r.lines.some((l, i) => got[i] && !l.v && !pick[i])) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = 'اختار الكود واللون للقطعة المتعلّمة'; return; }
+      const n = got.filter(Boolean).length, note = $('#r-note').value.trim();
+      if (n < r.lines.length && !note) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = 'فيه قطع مش متعلّمة: اكتب في الملاحظة إيه اللي حصل'; return; }
+      const btn = $('#r-save'); btn.disabled = true; $('#r-msg').className = 'msg'; $('#r-msg').textContent = 'بنسجّل…';
+      try {
+        if (!API) { R.arrived = R.arrived.filter(x => x.tn !== tn); toast('عرض تجريبي: اتسجل ✓'); closeSheet(); renderReturns(); return; }
+        const d = await stockPost({ op: 'returnConfirm', tn, got, pick, note });
+        closeSheet(); toast(d.added ? 'دخل المخزن ' + d.added + ' قطعة ✓' : 'اتسجل ✓');
+      } catch (err) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = err.message; btn.disabled = false; }
+    };
+  }
+  $('#sret').addEventListener('click', e => { const li = e.target.closest('li[data-ret]'); if (li) openReturn(li.dataset.ret); });
+
   function stockOn(d){
     STK.d = d; $('#serr').hidden = true;
     if (d.user && API) { USER = d.user; setTimeout(renderAcct); if (!['admin','cs','wh'].includes(USER.role)) USER.role = 'cs'; document.body.dataset.role = USER.role; }
-    renderStock();
+    renderStock(); renderReturns();
     if (state.view === 'codes' && USER.role !== 'admin') go('stock');
   }
 
