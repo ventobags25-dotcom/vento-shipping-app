@@ -117,6 +117,16 @@ function alertsRun(silent) {
           fresh.map(x => ['<b>' + x.code + '</b>', x.name, x.area || x.gov, x.cur, x.st, '<b style="color:#b91c1c">' + x.age + ' يوم</b>'])));
         wa.push('🛵 متأخرة عند المناديب: ' + fresh.slice(0, 8).map(x => x.name + ' (' + x.age + 'ي)').join('، ') + (fresh.length > 8 ? '…' : ''));
       }
+      // طرود فيها مشكلة (مااتربطتش بأوردر أو حالتها مش واضحة): السيستم ماكتبش حالتها
+      const rv = cs.review || [];
+      const rvSeen = new Set(JSON.parse(props.getProperty('ALERT_CURRV') || '[]'));
+      const rvNew = rv.filter(x => !rvSeen.has(x.code));
+      props.setProperty('ALERT_CURRV', JSON.stringify(rv.map(x => x.code)));
+      if (rvNew.length && !silent) {
+        sections.push(alertTable_('⚠️ طرود مناديب محتاجة مراجعة (' + rvNew.length + ')', ['الكود', 'العميل', 'الموبايل', 'المندوب', 'الحالة عندهم', 'المشكلة'],
+          rvNew.map(x => ['<b>' + x.code + '</b>', x.name, x.phone, x.cur, x.st, '<b style="color:#b45309">' + x.why + '</b>'])));
+        wa.push('⚠️ طرود مناديب محتاجة مراجعة: ' + rvNew.slice(0, 8).map(x => x.name + ' (' + x.why + ')').join('، ') + (rvNew.length > 8 ? '…' : ''));
+      }
     }
   } catch (e) { log_('alerts', '', 'المناديب: ' + (e.message || e)); }
 
