@@ -10,6 +10,7 @@
  * • القطعة اللي السيستم مش متأكد من كودها أو لونها (ملتزمين بالكود): العامل ما يقدرش يدخلها،
  *   والمدير بس يختار الكود واللون الصح.
  * • المرتجعات اللي لسه في الطريق بتظهر تحت "جاية في الطريق" للعلم بس.
+ * • خدمة العملاء بيشوفوا "جاية في الطريق" بس (مشاهدة من غير تعديل).
  *
  * الخصم من المخزن لسه من البوليصة زي ما هو (مش أوتوماتيك).
  */
@@ -21,11 +22,11 @@ const RET_TYPES = { 'Return to Origin': 'مرتجع', 'Customer Return Pickup': 
 
 function retCan_(u) { return !!u && (u.role === 'admin' || u.role === 'wh'); }
 
-// أول مرة بيشتغل: بيعرض المرتجعات اللي رجعت من ٣ أيام وطالع (مش كل المرتجعات القديمة)
+// بيعرض بس المرتجعات اللي رجعت لبوسطة من أول ما النسخة دي اتشغلت وطالع (القديم كله مش بيظهر)
 function retFrom_() {
   const p = PropertiesService.getScriptProperties();
-  let v = Number(p.getProperty('RETURNS_FROM'));
-  if (!v) { v = Date.now() - 3 * DAY; p.setProperty('RETURNS_FROM', String(v)); }
+  let v = Number(p.getProperty('RETURNS_FROM2'));
+  if (!v) { v = Date.now(); p.setProperty('RETURNS_FROM2', String(v)); }
   return v;
 }
 
@@ -117,6 +118,10 @@ function retBosta_() {
 
 // اللي بيروح للتطبيق مع بيانات المخزن
 function returnsFor_(u, ss, d) {
+  if (u && u.role === 'cs') {   // خدمة العملاء: يشوفوا اللي جاي في الطريق بس، من غير أي تعديل
+    try { return { viewOnly: true, coming: retBosta_().coming }; }
+    catch (e) { return { viewOnly: true, error: String(e.message || e) }; }
+  }
   if (!retCan_(u)) return null;
   try {
     const byCode = {};
