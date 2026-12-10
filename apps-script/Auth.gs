@@ -221,8 +221,19 @@ function auditData_(key) {
   return { list: rows.map(r => ({ at: r[0] instanceof Date ? r[0].toISOString() : '', name: r[1], uname: r[2], role: r[3], action: r[4], details: r[5], dev: r[6] })) };
 }
 
+// إيميل صاحب الشيت (بيجرّب كذا طريقة لأن جوجل أحيانًا بترجّع الأولى فاضية)
+function ownerEmail_() {
+  const tries = [
+    () => Session.getEffectiveUser().getEmail(),
+    () => Session.getActiveUser().getEmail(),
+    () => SpreadsheetApp.getActive().getOwner().getEmail()
+  ];
+  for (const f of tries) { try { const m = f(); if (m) return m; } catch (e) {} }
+  return '';
+}
+
 function notifyOwner_(subject, text) {
-  try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), subject, text); } catch (e) { log_('auth', '', 'إيميل التنبيه: ' + e.message); }
+  try { const to = ownerEmail_(); if (!to) throw new Error('مش لاقي إيميل صاحب الشيت'); MailApp.sendEmail(to, subject, text); } catch (e) { log_('auth', '', 'إيميل التنبيه: ' + e.message); }
 }
 
 // أول ما المدير يكتب باسورد في عمود F بيتشفّر على طول (عشان ما يفضلش مكتوب في الشيت)

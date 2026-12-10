@@ -3,7 +3,7 @@
  * ------------------------------------------------------------------
  * ملف جديد جنب Code.gs و Stock.gs و Auth.gs و Security.gs و Returns.gs.
  *
- * كل ساعتين السكربت بيبص ويبعت إيميل (وواتساب لو متظبط) بالجديد بس، كل حاجة مرة واحدة:
+ * كل ساعة السكربت بيبص ويبعت إيميل (وواتساب لو متظبط) بالجديد بس، كل حاجة مرة واحدة:
  *   1) المخزون: أي لون رصيده نزل تحت حد التنبيه أو خلص.
  *   2) الشحنات الضايعة: أي شحنة بوسطة حطتها "ضايعة" أو "تالفة".
  *   3) المرتجعات المتأخرة: مرتجع بقاله أكتر من RETURN_STUCK_DAYS يوم (افتراضي 7) ولسه ما رجعش.
@@ -19,14 +19,23 @@ const ALERT_CLOSED_CODES = [45, 46, 48, 49, 100, 101, 102, 103, 104, 105];
 
 function alertsSetup() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'alertsRun').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('alertsRun').timeBased().everyHours(2).create();
+  ScriptApp.newTrigger('alertsRun').timeBased().everyHours(1).create();
   // أول مرة: نسجّل الوضع الحالي من غير ما نبعت (عشان ما يجيلكش إيميل بكل القديم)
   const r = alertsRun(true);
-  try { audit_({ name: 'صاحب الشيت', role: 'admin', uname: '' }, 'تشغيل التنبيهات', 'كل ساعتين'); } catch (e) {}
-  SpreadsheetApp.getUi().alert('✅ التنبيهات اشتغلت، وهتتشيك كل ساعتين.\n\n' +
+  try { audit_({ name: 'صاحب الشيت', role: 'admin', uname: '' }, 'تشغيل التنبيهات', 'كل ساعة'); } catch (e) {}
+  SpreadsheetApp.getUi().alert('✅ التنبيهات اشتغلت، وهتتشيك كل ساعة.\n\n' +
     'الوضع دلوقتي (مش هيتبعت عنه تنبيه، من هنا ورايح الجديد بس):\n' +
     '• مخزون ناقص أو خلص: ' + r.low + ' لون\n• شحنات ضايعة: ' + r.lost + '\n• مرتجعات متأخرة: ' + r.ret + '\n\n' +
-    'الإيميلات بتروح لـ: ' + alertEmails_().join('، '));
+    'الإيميلات بتروح لـ: ' + alertTo_().join('، '));
+}
+
+// الإيميلات: اللي في الإعدادات (ALERT_EMAILS)، ولو فاضية يبقى إيميل صاحب الشيت
+function alertTo_() {
+  let to = [];
+  try { to = alertEmails_(); } catch (e) {}
+  to = to.filter(Boolean);
+  if (!to.length) { const o = ownerEmail_(); if (o) to = [o]; }
+  return to;
 }
 
 // silent = true: بيسجّل اللي موجود بس من غير ما يبعت
@@ -97,7 +106,7 @@ function alertsRun(silent) {
   try { if (typeof cashSync_ === 'function') cashSync_(150000); } catch (e) { log_('alerts', '', 'التحويلات: ' + (e.message || e)); }
 
   if (sections.length && !silent) {
-    const to = alertEmails_();
+    const to = alertTo_();
     if (to.length) {
       MailApp.sendEmail({ to: to.join(','), subject: '🔔 تنبيهات Vento · ' + Utilities.formatDate(new Date(), TZ, 'd/M HH:mm'),
         htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:14px">' + sections.join('') +
@@ -121,7 +130,7 @@ function alertTrack_(tn) { return '<a href="https://bosta.co/tracking-shipments?
 
 function alertsNow() {
   const r = alertsRun(false);
-  SpreadsheetApp.getUi().alert(r.sent ? '✅ اتبعت إيميل بالجديد لـ: ' + alertEmails_().join('، ') : '👌 مفيش حاجة جديدة من آخر مرة.\n\nالوضع دلوقتي: مخزون ناقص أو خلص ' + r.low + ' · ضايعة ' + r.lost + ' · مرتجعات متأخرة ' + r.ret);
+  SpreadsheetApp.getUi().alert(r.sent ? '✅ اتبعت إيميل بالجديد لـ: ' + alertTo_().join('، ') : '👌 مفيش حاجة جديدة من آخر مرة.\n\nالوضع دلوقتي: مخزون ناقص أو خلص ' + r.low + ' · ضايعة ' + r.lost + ' · مرتجعات متأخرة ' + r.ret);
 }
 
 // ---------- للتطبيق: التنبيهات اللي التيم يشوفها (كل واحد حسب صلاحيته) ----------
