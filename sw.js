@@ -1,5 +1,5 @@
 // Service worker: يخلي التطبيق يفتح بسرعة وحتى من غير نت (البيانات نفسها بتتحفظ في التطبيق)
-const CACHE = 'vento-ship-v9';
+const CACHE = 'vento-ship-v10';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -26,11 +26,18 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // ملفات التطبيق: من النت الأول (عشان التحديثات توصل)، ولو مفيش نت من الكاش
+  // ملفات التطبيق: من النت الأول (عشان التحديثات توصل)، بس لو النت بطيء أكتر من ثانيتين ونص نفتح من الكاش على طول
   if (url.origin === location.origin) {
-    e.respondWith(fetch(e.request).then(r => {
+    const net = fetch(e.request).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return r;
-    }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
+    });
+    const cached = () => caches.match(e.request).then(r => r || caches.match('./index.html'));
+    e.respondWith(new Promise(resolve => {
+      let done = false;
+      const t = setTimeout(() => cached().then(r => { if (!done && r) { done = true; resolve(r); } }), 2500);
+      net.then(r => { if (!done) { done = true; clearTimeout(t); resolve(r); } })
+        .catch(() => cached().then(r => { if (!done) { done = true; clearTimeout(t); resolve(r || Response.error()); } }));
+    }));
   }
 });

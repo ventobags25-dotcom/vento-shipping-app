@@ -566,7 +566,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     try { return JSON.parse(await res.text()); } catch (e) { throw new Error('السكربت لسه متحدّثش بالدخول بالباسورد'); }
   }
   function showLogin(msg){
-    ['cache', 'bosta', 'stock', 'cash', 'cur'].forEach(k => LS.set(k, null));   // ما نسيبش بيانات على موبايل حد خرج
+    ['cache', 'bosta', 'stock', 'cash', 'cur', 'alerts'].forEach(k => LS.set(k, null));   // ما نسيبش بيانات على موبايل حد خرج
     $('#l-api-f').hidden = !!API; $('#l-msg').className = 'msg' + (msg && !/✓/.test(msg) ? ' err' : ''); $('#l-msg').textContent = msg || '';
     $('#login').hidden = false;
   }
@@ -640,7 +640,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   }
 
   function setDot(){
-    const dot = $('#dot'); dot.className = 'dot' + (MODE === 'live' ? '' : MODE === 'demo' ? ' demo' : ' off');
+    const dot = $('#dot'); dot.className = 'dot' + (MODE === 'live' || MODE === 'boot' ? '' : MODE === 'demo' ? ' demo' : ' off');
   }
 
   function onData(d){
@@ -674,7 +674,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     const sel = $('#city'), cur = sel.value;
     sel.innerHTML = '<option value="">كل المحافظات</option>' + cities.map(c => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('');
     const t = new Date(d.updatedAt || Date.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    $('#status').innerHTML = (USER.name && USER.role !== 'admin' ? esc(USER.name) + ' · ' : '') + (MODE === 'demo' ? 'عرض تجريبي' : MODE === 'offline' ? 'آخر بيانات محفوظة' : 'متصل ببوسطة') + ' · <span class="num">' + t + '</span>';
+    $('#status').innerHTML = (USER.name && USER.role !== 'admin' ? esc(USER.name) + ' · ' : '') + (MODE === 'demo' ? 'عرض تجريبي' : MODE === 'offline' ? 'آخر بيانات محفوظة' : MODE === 'boot' ? 'بنحدّث…' : 'متصل ببوسطة') + ' · <span class="num">' + t + '</span>';
     render();
   }
 
@@ -1316,6 +1316,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       if (d.error === 'unauthorized') { authLost(); return; }
       if (d.error) return;
       AL.d = d; renderAlerts2();
+      try { LS.set('alerts', JSON.stringify(d)); } catch (e) {}
     } catch (e) {}
   }
   function renderAlerts2(){
@@ -1631,7 +1632,18 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   }
 
   function afterLogin(){ load(true); if (state.view === 'stock') stockLoad(true); if (state.view === 'settings' && USER.role === 'admin') auditLoad(); }
+  // يفتح على طول بآخر بيانات محفوظة على الموبايل، والجديد بيوصل بعدها بثواني
+  function bootCache(){
+    if (!API || !KEY) return;
+    const c = LS.get('cache', ''); if (!c) return;
+    try { MODE = 'boot'; onData(JSON.parse(c)); setDot(); } catch (e) { MODE = 'demo'; return; }
+    [['bosta', BO, renderBosta], ['cash', CA, renderCash], ['cur', KU, renderCur], ['alerts', AL, renderAlerts2]].forEach(([k, o, r]) => {
+      const v = LS.get(k, ''); if (!v || o.d) return;
+      try { o.d = JSON.parse(v); r(); } catch (e) {}
+    });
+  }
   if (API && !KEY) showLogin('');
+  bootCache();
   load();
 })();
 </script>
