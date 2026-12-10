@@ -8,6 +8,9 @@
  *   2) الشحنات الضايعة: أي شحنة بوسطة حطتها "ضايعة" أو "تالفة".
  *   3) المرتجعات المتأخرة: مرتجع بقاله أكتر من RETURN_STUCK_DAYS يوم (افتراضي 7) ولسه ما رجعش.
  *
+ * نفس التنبيهات بتظهر على التطبيق للتيم (كل واحد حسب صلاحيته) من alertsData_.
+ * ومع كل تشييك بيحدّث تحويلات بوسطة (Money.gs).
+ *
  * التشغيل: من قائمة 📦 Bosta ← 🔔 تشغيل التنبيهات (مرة واحدة).
  */
 
@@ -90,6 +93,9 @@ function alertsRun(silent) {
     }
   } catch (e) { log_('alerts', '', 'بوسطة: ' + (e.message || e)); }
 
+  // تحويلات بوسطة: بتتحدث مع كل تشييك (Money.gs)
+  try { if (typeof cashSync_ === 'function') cashSync_(150000); } catch (e) { log_('alerts', '', 'التحويلات: ' + (e.message || e)); }
+
   if (sections.length && !silent) {
     const to = alertEmails_();
     if (to.length) {
@@ -116,4 +122,48 @@ function alertTrack_(tn) { return '<a href="https://bosta.co/tracking-shipments?
 function alertsNow() {
   const r = alertsRun(false);
   SpreadsheetApp.getUi().alert(r.sent ? '✅ اتبعت إيميل بالجديد لـ: ' + alertEmails_().join('، ') : '👌 مفيش حاجة جديدة من آخر مرة.\n\nالوضع دلوقتي: مخزون ناقص أو خلص ' + r.low + ' · ضايعة ' + r.lost + ' · مرتجعات متأخرة ' + r.ret);
+}
+
+// ---------- للتطبيق: التنبيهات اللي التيم يشوفها (كل واحد حسب صلاحيته) ----------
+// GET ?api=alerts
+function alertsData_(key) {
+  const u = userOf_(key);
+  if (!u) throw new Error('unauthorized');
+  const c = CacheService.getScriptCache(), ck = 'ALERTS_APP';
+  let all = null;
+  try { const s = c.get(ck); if (s) all = JSON.parse(s); } catch (e) {}
+  if (!all) {
+    all = { at: new Date().toISOString(), stock: [], lost: [], ret: [], days: Number(getSetting_('RETURN_STUCK_DAYS')) || 7 };
+    try {
+      stockRead_(stockSS_()).items.forEach(it => {
+        if (it.qty <= 0 || (it.min && it.qty < it.min)) all.stock.push({ code: it.code, name: it.name, color: it.color, hex: it.hex, qty: it.qty, min: it.min, brand: it.brand });
+      });
+      all.stock.sort((a, b) => a.qty - b.qty || String(a.code).localeCompare(String(b.code)));
+    } catch (e) { all.stockErr = String(e.message || e); }
+    try {
+      const bd = loadBData_(), cut = Date.now() - 90 * DAY;
+      bd.rows.forEach(b => {
+        const tn = String(b[0] || ''), type = String(b[1]), code = Number(b[2]);
+        if (!tn) return;
+        const t0 = b[5] instanceof Date ? b[5].getTime() : 0;
+        const row = { tn: tn, type: BOSTA_TYPE_AR[type] || type, state: String(b[3] || ''), customer: String(b[9] || ''), gov: String(b[7] || ''), cod: num_(b[4]),
+          created: t0 ? Utilities.formatDate(new Date(t0), TZ, 'yyyy-MM-dd') : '' };
+        if (ALERT_LOST_CODES.indexOf(code) !== -1) { if (t0 >= cut) all.lost.push(row); }
+        else if ((type === 'Return to Origin' || type === 'Customer Return Pickup') && ALERT_CLOSED_CODES.indexOf(code) === -1 && t0 && Date.now() - t0 >= all.days * DAY) {
+          row.age = Math.floor((Date.now() - t0) / DAY); all.ret.push(row);
+        }
+      });
+      all.ret.sort((a, b) => b.age - a.age);
+      all.lost.sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    } catch (e) { all.bostaErr = String(e.message || e); }
+    try { c.put(ck, JSON.stringify(all), 300); } catch (e) {}
+  }
+  const r = u.role;
+  return {
+    at: all.at, days: all.days,
+    stock: ['admin', 'wh', 'cs'].indexOf(r) !== -1 ? all.stock : [],
+    lost: ['admin', 'cs'].indexOf(r) !== -1 ? all.lost : [],
+    ret: ['admin', 'cs', 'wh'].indexOf(r) !== -1 ? all.ret : [],
+    err: [all.stockErr, all.bostaErr].filter(Boolean).join(' · ')
+  };
 }

@@ -203,6 +203,13 @@ body[data-role=admin] .staffonly{display:none!important}
 .alert .an{font-size:22px;font-weight:800;color:var(--critical);min-width:34px;text-align:center}
 .alert b{display:block;font-size:14px}.alert small{display:block;color:var(--text-2);font-size:12px}
 .alert>span:nth-child(2){flex:1}.alert .ar{font-size:22px;color:var(--muted)}
+.alert.warn{border-color:#e0a100;background:var(--warn-bg)}.alert.warn .an{color:#a86f00}
+.alert.info{border-color:var(--border);background:var(--surface)}.alert.info .an{color:var(--s1)}
+.clist li{cursor:pointer}.clist .end b{font-size:15px}
+.cbreak{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13.5px;margin:6px 0 12px}.cbreak span:nth-child(even){font-weight:700;text-align:end}
+.cbreak .t{border-top:1px solid var(--border);padding-top:6px;font-weight:800}
+.cpend{display:flex;justify-content:space-between;align-items:baseline;gap:8px;background:var(--good-bg);border-radius:12px;padding:10px 12px;margin:2px 0 10px}
+.cpend b{font-size:22px;color:var(--good)}.cpend small{color:var(--text-2);font-size:12px}
 @media (min-width:640px){.grid.k4{grid-template-columns:repeat(4,1fr)}}
 
 /* المخزن */
@@ -311,6 +318,13 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       <div id="b-groups"></div>
     </div>
     <div id="alerts"></div>
+    <div id="alerts2"></div>
+    <div class="card adminonly" id="ccard">
+      <h2>💰 تحويلات بوسطة</h2>
+      <p class="sub">كل تحويل والمفروض ينزلك فيه كام · دوس على التحويل وسجّل اللي نزل فعلًا</p>
+      <div id="c-body"><p class="empty">بنجيب التحويلات…</p></div>
+      <div class="row-btns" style="margin-top:10px"><button class="abtn" id="c-sync">حدّث من بوسطة</button></div>
+    </div>
     <div class="card">
       <h2>حالة الشحنات</h2><p class="sub">توزيع الشحنات في الفترة المختارة</p>
       <div class="sbar" id="sbar"></div><div class="slegend" id="slegend"></div>
@@ -545,7 +559,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     try { return JSON.parse(await res.text()); } catch (e) { throw new Error('السكربت لسه متحدّثش بالدخول بالباسورد'); }
   }
   function showLogin(msg){
-    ['cache', 'bosta', 'stock'].forEach(k => LS.set(k, null));   // ما نسيبش بيانات على موبايل حد خرج
+    ['cache', 'bosta', 'stock', 'cash'].forEach(k => LS.set(k, null));   // ما نسيبش بيانات على موبايل حد خرج
     $('#l-api-f').hidden = !!API; $('#l-msg').className = 'msg' + (msg && !/✓/.test(msg) ? ' err' : ''); $('#l-msg').textContent = msg || '';
     $('#login').hidden = false;
   }
@@ -590,7 +604,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if (busy) return; busy = true;
     $('#refresh').classList.add('spin');
     try {
-      if (!API) { MODE = 'demo'; onData(sampleData()); bostaLoad(); banner('ده عرض تجريبي ببيانات وهمية. حط رابط الشيت من الإعدادات عشان تشوف أوردراتك الحقيقية.'); return; }
+      if (!API) { MODE = 'demo'; onData(sampleData()); bostaLoad(); alertsLoad(); cashLoad(); banner('ده عرض تجريبي ببيانات وهمية. حط رابط الشيت من الإعدادات عشان تشوف أوردراتك الحقيقية.'); return; }
       if (!KEY) { authLost(); return; }
       const url = API + (API.includes('?') ? '&' : '?') + 'api=1&key=' + encodeURIComponent(KEY) + devQ() + '&t=' + Date.now();
       const res = await fetch(url, { cache: 'no-store', redirect: 'follow' });
@@ -602,12 +616,12 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       MODE = 'live'; banner('');
       try { LS.set('cache', JSON.stringify(d)); } catch(e){}
       onData(d);
-      bostaLoad(manual);
+      bostaLoad(manual); alertsLoad(manual); cashLoad(manual);
       if (manual) toast('اتحدّث ✓');
     } catch (err) {
       const cached = LS.get('cache', '');
       if (cached) {
-        MODE = 'offline'; onData(JSON.parse(cached)); bostaLoad();
+        MODE = 'offline'; onData(JSON.parse(cached)); bostaLoad(); alertsLoad(); cashLoad();
         banner(navigator.onLine ? 'مقدرناش نوصل للشيت (' + err.message + ') · بنعرض آخر بيانات اتحمّلت' : 'مفيش إنترنت · بنعرض آخر بيانات اتحمّلت', !navigator.onLine ? false : true);
       } else {
         MODE = 'offline'; banner('مقدرناش نحمّل البيانات: ' + err.message);
@@ -1282,6 +1296,152 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     const a = g(td), b = g(rt, { items: 3 }), c = g(np), e = g(lo);
     return { at: new Date().toISOString(), toDeliver: a, returns: b, notPosted: c, lost: e, total: a.total + b.total + c.total };
   }
+
+  // ---------- التنبيهات للتيم (من السكربت) ----------
+  const AL = { d: null, at: 0 };
+  async function alertsLoad(force){
+    if (!API) { AL.d = alertsSample(); return renderAlerts2(); }
+    if (MODE === 'offline' || (!force && Date.now() - AL.at < 120000)) return renderAlerts2();
+    AL.at = Date.now();
+    try {
+      const res = await fetch(API + (API.includes('?') ? '&' : '?') + 'api=alerts&key=' + encodeURIComponent(KEY) + devQ() + '&t=' + Date.now(), { cache: 'no-store', redirect: 'follow' });
+      let d; try { d = JSON.parse(await res.text()); } catch (e) { return; }   // السكربت لسه متحدّثش
+      if (d.error === 'unauthorized') { authLost(); return; }
+      if (d.error) return;
+      AL.d = d; renderAlerts2();
+    } catch (e) {}
+  }
+  function renderAlerts2(){
+    const d = AL.d, el = $('#alerts2'); if (!d) { el.innerHTML = ''; return; }
+    const zero = d.stock.filter(i => i.qty <= 0).length, low = d.stock.length - zero;
+    const box = (cls, n, t, sub, k) => `<button class="card alert ${cls}" data-al="${k}"><span class="an num">${fmt(n)}</span><span><b>${t}</b><small>${sub}</small></span><span class="ar">‹</span></button>`;
+    el.innerHTML =
+      (d.lost.length ? box('', d.lost.length, 'شحنة ضايعة أو تالفة عند بوسطة', 'آخر ٣ شهور · كلم بوسطة على التعويض', 'lost') : '') +
+      (d.ret.length ? box('', d.ret.length, 'مرتجع متأخر', `بقاله أكتر من ${d.days} أيام ولسه ما رجعش المخزن`, 'ret') : '') +
+      (d.stock.length ? box('warn', d.stock.length, 'لون محتاج متابعة في المخزن', `${fmt(zero)} خلص · ${fmt(low)} قرب يخلص`, 'stock') : '');
+  }
+  $('#alerts2').addEventListener('click', e => { const b = e.target.closest('[data-al]'); if (b) openAlert(b.dataset.al); });
+  function openAlert(k){
+    const d = AL.d; if (!d) return;
+    const track = tn => `<a class="bcopy" href="https://bosta.co/tracking-shipments?shipment-number=${encodeURIComponent(tn)}" target="_blank" rel="noopener">تتبع</a>`;
+    const ship = (r, extra) => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.customer, r.gov, r.state].filter(Boolean).join(' · '))}</small></div><div class="end">${extra}${track(r.tn)}</div></li>`;
+    let title = '', sub = '', body = '';
+    if (k === 'lost') { title = 'شحنات ضايعة أو تالفة'; sub = 'بوسطة كاتبة إنها ضايعة · اطلب تعويض بالبوليصة'; body = d.lost.map(r => ship(r, r.cod ? `<b class="num">${fmt(r.cod)}</b><small>جنيه</small>` : '')).join(''); }
+    if (k === 'ret') { title = 'مرتجعات متأخرة'; sub = `بقالها أكتر من ${d.days} أيام · تابع مع بوسطة إمتى هترجع`; body = d.ret.map(r => ship(r, `<b class="pos num">${fmt(r.age)}</b><small>يوم</small>`)).join(''); }
+    if (k === 'stock') {
+      title = 'مخزون محتاج متابعة'; sub = 'الألوان اللي خلصت أو رصيدها تحت حد التنبيه';
+      body = d.stock.map(i => `<li style="cursor:default"><div class="who"><b><span class="num" dir="ltr">${esc(i.code)}</span> · ${esc(i.color)}</b><small>${esc(i.name || '')}${i.brand ? ' · ' + esc(i.brand) : ''}</small></div><div class="end">${i.qty <= 0 ? '<span class="pill bad">خلص</span>' : `<b class="num" style="color:#a86f00">${fmt(i.qty)}</b><small>حد التنبيه <span class="num">${fmt(i.min)}</span></small>`}</div></li>`).join('');
+    }
+    $('#sheet').innerHTML = `<div class="grab"></div><h3>${title}</h3><p class="sub" style="color:var(--muted);font-size:12px;margin:4px 0 8px">${sub}</p><ul class="list">${body || '<li class="empty">مفيش</li>'}</ul><div class="row-btns" style="margin-top:12px"><button class="abtn" id="close">قفل</button></div>`;
+    $('#close').onclick = closeSheet;
+    $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); history.pushState({ sheet: 1 }, '');
+  }
+  function alertsSample(){
+    return { days: 7, stock: [{ code: '5043', name: 'AOLONG Printed Mini Crossbody Bag', color: '1#', qty: 0, min: 5, brand: 'AOLONG' }, { code: '2612', name: 'Backpack Kipling', color: 'Black', qty: 1, min: 5, brand: 'Kipling' }],
+      lost: [{ tn: '7304400077', type: 'توصيل', customer: 'هبة مصطفى', gov: 'الشرقيه', state: 'ضايعة', cod: 2100 }],
+      ret: [{ tn: '7302200011', type: 'مرتجع', customer: 'منى إبراهيم', gov: 'القاهره', state: 'في مخزن بوسطة', age: 9 }] };
+  }
+
+  // ---------- تحويلات بوسطة (للمدير) ----------
+  const CA = { d: null, at: 0, busy: false };
+  const cday = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }) : '—';
+  async function cashGet(q){
+    const res = await fetch(API + (API.includes('?') ? '&' : '?') + 'api=cash&key=' + encodeURIComponent(KEY) + devQ() + (q || '') + '&t=' + Date.now(), { cache: 'no-store', redirect: 'follow' });
+    let d; try { d = JSON.parse(await res.text()); } catch (e) { throw new Error('old'); }
+    if (d.error === 'unauthorized') { authLost(); throw new Error('unauthorized'); }
+    if (d.error) throw new Error(/is not defined|not a function/.test(d.error) ? 'old' : d.error);
+    return d;
+  }
+  async function cashLoad(force, sync){
+    if (USER.role !== 'admin') return;
+    if (!API) { CA.d = CA.d || cashSample(); return renderCash(); }
+    if (!sync && (MODE === 'offline' || (!force && Date.now() - CA.at < 120000))) { if (!CA.d) { const c = LS.get('cash', ''); if (c) CA.d = JSON.parse(c); } return renderCash(); }
+    CA.at = Date.now();
+    try {
+      const d = await cashGet(sync ? '&sync=1' : '');
+      CA.d = d; CA.err = '';
+      try { LS.set('cash', JSON.stringify(d)); } catch (e) {}
+      if (sync) toast(d.sync && d.sync.busy ? 'فيه تحديث شغال، جرب كمان دقيقة' : 'اتحدّث من بوسطة ✓');
+    } catch (err) { if (err.message !== 'unauthorized') CA.err = err.message; }
+    renderCash();
+  }
+  function renderCash(){
+    const box = $('#c-body'), d = CA.d;
+    if (!d) { box.innerHTML = `<p class="empty">${CA.err === 'old' ? 'محتاج تحط Money.gs و Code.gs الجداد في السكربت عشان الكارت ده يشتغل' : CA.err ? 'مقدرناش نجيب التحويلات: ' + esc(CA.err) : 'بنجيب التحويلات…'}</p>`; return; }
+    if (!d.batches.length && !d.pending.length) { box.innerHTML = '<p class="empty">لسه مفيش تحويلات متسجلة · دوس «حدّث من بوسطة» أو من الشيت: 📦 Bosta ← 💰 حدّث تحويلات بوسطة دلوقتي</p>'; return; }
+    const next = d.pending[0];
+    const pill = b => b.received === null ? '<span class="pill open">لسه ما اتسجلش</span>' : Math.abs(b.diff) <= 1 ? '<span class="pill ok">مظبوط ✓</span>' : `<span class="pill bad">${b.diff < 0 ? 'ناقص' : 'زيادة'} <span class="num">${fmt2(Math.abs(b.diff))}</span></span>`;
+    box.innerHTML =
+      `<div class="cpend"><span><small>ليك عند بوسطة ولسه ما اتحولش</small><br><b class="num">${fmt2(d.pendingTotal)}</b> <small>جنيه</small></span><span style="text-align:end"><small>${next ? 'التحويل الجاي ' + cday(next.date) : ''}</small><br><small>${next ? '<span class="num">' + fmt(d.pending.reduce((s, p) => s + p.n, 0)) + '</span> شحنة' : ''}</small></span></div>` +
+      (d.missing < -1 ? `<p class="rwarn" style="color:var(--critical);font-weight:700;margin:0 0 8px">⚠️ إجمالي الناقص في التحويلات: <span class="num">${fmt2(Math.abs(d.missing))}</span> ج</p>` : '') +
+      `<ul class="list clist">` +
+      d.pending.map(p => `<li data-cid="pending:${esc(p.date)}"><div class="who"><b>مستني التحويل · ${cday(p.date)}</b><small><span class="num">${fmt(p.del)}</span> اتسلم · <span class="num">${fmt(p.ret)}</span> رجع</small></div><div class="end"><b class="num">${fmt2(p.net)}</b><span class="pill open">جاي</span></div></li>`).join('') +
+      d.batches.map(b => `<li data-cid="${esc(b.id)}"><div class="who"><b>${cday(b.date)}</b><small><span class="num" dir="ltr">${esc(b.id)}</span> · <span class="num">${fmt(b.del)}</span> اتسلم · <span class="num">${fmt(b.ret)}</span> رجع</small></div><div class="end"><b class="num">${fmt2(b.net)}</b>${pill(b)}</div></li>`).join('') +
+      `</ul><p class="sub" style="margin:8px 0 0">${d.at ? 'آخر تحديث من بوسطة ' + new Date(d.at).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}${CA.err ? ' · مش متصل دلوقتي' : ''}</p>`;
+  }
+  $('#c-body').addEventListener('click', e => { const li = e.target.closest('li[data-cid]'); if (li) openCash(li.dataset.cid); });
+  $('#c-sync').onclick = async () => { const b = $('#c-sync'); b.disabled = true; b.textContent = 'بنحدّث من بوسطة… (ممكن دقيقة)'; await cashLoad(true, true); b.disabled = false; b.textContent = 'حدّث من بوسطة'; };
+  function openCash(id){
+    const d = CA.d; if (!d) return;
+    const pend = id.indexOf('pending:') === 0;
+    const b = pend ? d.pending.find(p => 'pending:' + p.date === id) : d.batches.find(x => x.id === id); if (!b) return;
+    const line = (l, v, cls) => v ? `<span${cls ? ' class="' + cls + '"' : ''}>${l}</span><span class="num${cls ? ' ' + cls : ''}">${fmt2(v)}</span>` : '';
+    $('#sheet').innerHTML = `<div class="grab"></div>
+      <h3>${pend ? 'مستني التحويل · ' + cday(b.date) : 'تحويل ' + cday(b.date)}</h3>
+      <p class="sub" style="color:var(--muted);font-size:12px;margin:4px 0 8px">${pend ? 'شحنات اتقفلت وبوسطة لسه ما حولتش فلوسها' : '<span class="num" dir="ltr">' + esc(b.id) + '</span>'} · <span class="num">${fmt(b.n)}</span> شحنة (<span class="num">${fmt(b.del)}</span> اتسلم · <span class="num">${fmt(b.ret)}</span> رجع)</p>
+      <div class="cbreak">${line('اللي اتحصّل من العملاء', b.cod)}${line('دفع أونلاين (Flash)', b.online)}${line('فليكس من المرفوض', b.flex)}${line('ديبوزت', b.dep)}${line('مصاريف بوسطة', -b.fees)}<span class="t">${pend ? 'هيتحولك' : 'المفروض ينزلك'}</span><span class="t num">${fmt2(b.net)}</span></div>
+      ${pend ? '' : `<div class="field"><label for="c-amt">اللي نزل فعلًا في حسابك</label><input type="number" inputmode="decimal" step="0.01" id="c-amt" value="${b.received === null ? '' : b.received}" placeholder="${fmt2(b.net)}"><small>${b.received !== null ? 'متسجل بواسطة ' + esc(b.by || '') + (Math.abs(b.diff) > 1 ? ' · الفرق ' + fmt2(b.diff) : ' · مظبوط ✓') : 'اكتب المبلغ زي ما نزل في البنك بالظبط'}</small></div>
+      <div class="field"><label for="c-note">ملاحظة</label><input type="text" id="c-note" value="${esc(b.note || '')}" placeholder="مثلاً: كلمت بوسطة يوم ..." autocomplete="off"></div>
+      <div class="row-btns"><button class="abtn" id="c-same">نزل زي المفروض</button><button class="abtn pri" id="c-save">سجّل</button></div>`}
+      <div class="row-btns" style="margin-top:8px"><button class="abtn" id="c-list">اعرض الشحنات</button><button class="abtn" id="c-csv">نزّل ملف للمراجعة</button><button class="abtn" id="close">قفل</button></div>
+      <div class="msg" id="c-msg"></div><ul class="list" id="c-ships"></ul>`;
+    $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); history.pushState({ sheet: 1 }, '');
+    $('#close').onclick = closeSheet;
+    let ships = null;
+    const getShips = async () => {
+      if (ships) return ships;
+      if (!API) return (ships = cashSampleShips(b));
+      $('#c-msg').className = 'msg'; $('#c-msg').textContent = 'بنجيب الشحنات…';
+      const r = await cashGet('&id=' + encodeURIComponent(id)); $('#c-msg').textContent = ''; return (ships = r.list);
+    };
+    $('#c-list').onclick = async () => {
+      try {
+        const l = await getShips();
+        $('#c-ships').innerHTML = l.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.state)}</b><small style="white-space:normal">${esc([r.customer, r.city, r.type !== 'توصيل' ? r.type : ''].filter(Boolean).join(' · '))}</small><small>اتحصّل <span class="num">${fmt2(r.cod + r.online + r.flex + r.dep)}</span> · مصاريف <span class="num">${fmt2(r.fees)}</span></small></div><div class="end"><b class="num${r.net < 0 ? ' pos' : ''}">${fmt2(r.net)}</b><button type="button" class="bcopy" data-copy="${esc(r.tn)}">نسخ</button></div></li>`).join('') || '<li class="empty">مفيش</li>';
+      } catch (err) { $('#c-msg').className = 'msg err'; $('#c-msg').textContent = err.message === 'old' ? 'محتاج تحدّث السكربت' : err.message; }
+    };
+    $('#c-ships').onclick = e => { const c = e.target.closest('[data-copy]'); if (c) copy(c.dataset.copy, 'اتنسخ رقم البوليصة ✓'); };
+    $('#c-csv').onclick = async () => {
+      try {
+        const l = await getShips();
+        const head = ['البوليصة', 'النوع', 'الحالة', 'العميل', 'المحافظة', 'اتقفلت', 'اتحصّل', 'أونلاين', 'فليكس', 'ديبوزت', 'مصاريف بوسطة', 'الصافي'];
+        const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const csv = '﻿' + [head, ...l.map(r => [r.tn, r.type, r.state, r.customer, r.city, r.closed, r.cod, r.online, r.flex, r.dep, r.fees, r.net]), ['', '', '', '', '', 'الإجمالي', b.cod, b.online, b.flex, b.dep, b.fees, b.net]].map(r => r.map(q).join(',')).join('\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = (pend ? 'pending-' + b.date : b.id) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      } catch (err) { $('#c-msg').className = 'msg err'; $('#c-msg').textContent = err.message; }
+    };
+    if (pend) return;
+    const save = async amount => {
+      const btn = $('#c-save'); btn.disabled = true; $('#c-msg').className = 'msg'; $('#c-msg').textContent = 'بنسجّل…';
+      try {
+        if (!API) { Object.assign(b, { received: amount === '' ? null : +amount, diff: amount === '' ? null : Math.round((+amount - b.net) * 100) / 100, note: $('#c-note').value, by: USER.name || 'أنا' }); closeSheet(); renderCash(); toast('عرض تجريبي: اتسجل ✓'); return; }
+        const r = await apiPost('cash', { key: KEY, op: 'received', id: b.id, amount, note: $('#c-note').value.trim() });
+        if (r.error === 'unauthorized') { authLost(); return; }
+        if (r.error) throw new Error(r.error);
+        delete r.ok; CA.d = r; try { LS.set('cash', JSON.stringify(r)); } catch (e) {}
+        const nb = r.batches.find(x => x.id === b.id);
+        closeSheet(); renderCash(); toast(nb && nb.diff !== null && Math.abs(nb.diff) > 1 ? 'اتسجل · فيه فرق ' + fmt2(nb.diff) : 'اتسجل ✓ مظبوط');
+      } catch (err) { $('#c-msg').className = 'msg err'; $('#c-msg').textContent = err.message; btn.disabled = false; }
+    };
+    $('#c-same').onclick = () => { $('#c-amt').value = b.net; save(b.net); };
+    $('#c-save').onclick = () => { const v = $('#c-amt').value.trim(); if (v !== '' && !isFinite(+v)) { $('#c-msg').className = 'msg err'; $('#c-msg').textContent = 'اكتب رقم'; return; } save(v === '' ? '' : +v); };
+  }
+  function cashSample(){
+    const mk = (id, date, n, del, cod, online, flex, fees, rcv) => { const net = Math.round((cod + online + flex - fees) * 100) / 100; return { id, date, n, del, ret: n - del, cod, online, flex, dep: 0, fees, net, received: rcv, diff: rcv === null ? null : Math.round((rcv - net) * 100) / 100, note: '', by: rcv === null ? '' : 'Seif' }; };
+    const batches = [mk('MONCOD07DEC26', '2026-12-07', 8, 6, 13186, 0, 0, 1005.84, null), mk('MONCOD30NOV26', '2026-11-30', 30, 14, 20990, 0, 630, 3651.99, 17968.01), mk('MONCOD23NOV26', '2026-11-23', 85, 68, 107633, 6670, 630, 10358.5, 104000)];
+    return { at: new Date().toISOString(), pending: [{ date: '2026-12-14', n: 43, del: 38, ret: 5, cod: 60000, online: 0, flex: 0, dep: 0, fees: 5017.21, net: 54982.79 }], pendingTotal: 54982.79, batches, missing: -574.5 };
+  }
+  function cashSampleShips(b){ return [{ tn: '9818353465', type: 'توصيل', state: 'اتسلمت', customer: 'Rana Mohamed', city: 'بورسعيد', closed: '2026-12-01', cod: 2903, online: 0, flex: 0, dep: 0, fees: 137.97, net: 2765.03 }, { tn: '116236311', type: 'توصيل', state: 'رجعت لك', customer: 'Mona Sedky', city: 'اسيوط', closed: '2026-11-28', cod: 0, online: 0, flex: 0, dep: 0, fees: 134.52, net: -134.52 }]; }
 
   // ---------- سجل النشاط (للمدير) ----------
   const AU = { list: null };
