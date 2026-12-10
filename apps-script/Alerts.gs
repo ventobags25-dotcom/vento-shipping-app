@@ -199,11 +199,11 @@ function alertsData_(key) {
   let cur = null;
   try { const cs = typeof curStateGet_ === 'function' ? curStateGet_() : null; if (cs) cur = { late: cs.late || [], refused: cs.refused || [], days: Number(getSetting_('COURIER_LATE_DAYS')) || 2 }; } catch (e) {}
   return {
-    cur: ['admin', 'cs'].indexOf(r) !== -1 ? cur : null,
+    cur: ['admin', 'cs'].indexOf(r) !== -1 && cur ? { late: resFilter_('curlate', cur.late, x => x.code), refused: resFilter_('curref', cur.refused, x => x.code), days: cur.days } : null,
     at: all.at, days: all.days,
     stock: ['admin', 'wh', 'cs'].indexOf(r) !== -1 ? all.stock : [],
-    lost: ['admin', 'cs'].indexOf(r) !== -1 ? all.lost : [],
-    ret: ['admin', 'cs', 'wh'].indexOf(r) !== -1 ? all.ret : [],
+    lost: ['admin', 'cs'].indexOf(r) !== -1 ? resFilter_('lost', all.lost, x => x.tn) : [],
+    ret: ['admin', 'cs', 'wh'].indexOf(r) !== -1 ? resFilter_('ret', all.ret, x => x.tn) : [],
     err: [all.stockErr, all.bostaErr].filter(Boolean).join(' · ')
   };
 }

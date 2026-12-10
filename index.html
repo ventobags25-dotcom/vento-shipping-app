@@ -145,6 +145,7 @@ select,textarea,input[type=text],input[type=search],input[type=url],input[type=n
 .blist li .who small{white-space:normal}
 .blist li:not(.on) .who small.d{white-space:nowrap}
 .bcopy{border:1px solid var(--border);background:var(--surface);color:var(--text-2);border-radius:8px;padding:2px 8px;font-size:11.5px;font-weight:700}
+.bcopy.res{color:#15803d;border-color:#86efac;margin-inline-start:4px;cursor:pointer}.bcopy.res.sure{background:#15803d;color:#fff;border-color:#15803d}
 .more{display:block;width:100%;margin-top:8px;border:1px solid var(--border);background:var(--surface);border-radius:11px;padding:9px;font-weight:700;color:var(--text-2)}
 
 /* city cards */
@@ -739,9 +740,9 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     state.chip = b.dataset.chip; state.q = ''; $('#q').value = ''; state.limit = 60; go('orders'); renderOrders();
   });
   function openCod(){
-    $('#sheet').innerHTML = `<div class="grab"></div><h3>فروقات التحصيل</h3><p class="sub" style="color:var(--muted);font-size:12px;margin:4px 0 8px">لو الأوردر مدفوع أونلاين أو ديبوزت، اكتب ده في عمود paid في الشيت</p>
+    $('#sheet').innerHTML = `<div class="grab"></div><h3>فروقات التحصيل</h3><p class="sub" style="color:var(--muted);font-size:12px;margin:4px 0 8px">لو الأوردر مدفوع أونلاين أو ديبوزت، اكتب ده في عمود paid في الشيت · ولو المشكلة اتحلت دوس «✓ اتقفلت» وهتختفي</p>
       <ul class="list">${COD_ISSUES.map(x => `<li data-tn="${esc(x.tn)}"><div class="who"><b>${esc(x.customer || x.tn)}</b><small><span class="num">${esc(x.tn)}</span> · ${esc(x.file)} صف <span class="num">${x.row}</span></small><small>المفروض <span class="num">${fmt2(x.expected)}</span> · بوسطة حصّلت <span class="num">${fmt2(x.got)}</span></small></div>
-      <div class="end"><b class="pos">${x.diff < 0 ? 'ناقص' : 'زيادة'} <span class="num">${fmt2(Math.abs(x.diff))}</span></b></div></li>`).join('')}</ul>
+      <div class="end"><b class="pos">${x.diff < 0 ? 'ناقص' : 'زيادة'} <span class="num">${fmt2(Math.abs(x.diff))}</span></b><button class="bcopy res" data-res="cod" data-id="${esc(x.tn)}">✓ اتقفلت</button></div></li>`).join('') || '<li class="empty">مفيش</li>'}</ul>
       <div class="row-btns" style="margin-top:12px"><button class="abtn" id="close">قفل</button></div>`;
     $('#close').onclick = closeSheet;
     $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); history.pushState({ sheet: 1 }, '');
@@ -1332,11 +1333,11 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   function openAlert(k){
     const d = AL.d; if (!d) return;
     const track = tn => `<a class="bcopy" href="https://bosta.co/tracking-shipments?shipment-number=${encodeURIComponent(tn)}" target="_blank" rel="noopener">تتبع</a>`;
-    const ship = (r, extra) => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.customer, r.gov, r.state].filter(Boolean).join(' · '))}</small></div><div class="end">${extra}${track(r.tn)}</div></li>`;
+    const ship = (r, extra) => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.customer, r.gov, r.state].filter(Boolean).join(' · '))}</small></div><div class="end">${extra}${track(r.tn)}<button class="bcopy res" data-res="${k}" data-id="${esc(r.tn)}">✓ اتقفلت</button></div></li>`;
     let title = '', sub = '', body = '';
     if (k === 'lost') { title = 'شحنات ضايعة أو تالفة'; sub = 'بوسطة كاتبة إنها ضايعة · اطلب تعويض بالبوليصة'; body = d.lost.map(r => ship(r, r.cod ? `<b class="num">${fmt(r.cod)}</b><small>جنيه</small>` : '')).join(''); }
     if (k === 'ret') { title = 'مرتجعات متأخرة'; sub = `بقالها أكتر من ${d.days} أيام · تابع مع بوسطة إمتى هترجع`; body = d.ret.map(r => ship(r, `<b class="pos num">${fmt(r.age)}</b><small>يوم</small>`)).join(''); }
-    const parcel = (r, extra) => `<li style="cursor:default"><div class="who"><b>${esc(r.name)}${r.code ? ' · <span class="num">#' + esc(r.code) + '</span>' : ''}</b><small style="white-space:normal">${esc([r.area || r.gov, r.cur, r.st].filter(Boolean).join(' · '))}</small>${r.reason || r.note ? `<small style="white-space:normal">${esc(r.reason || r.note)}</small>` : ''}</div><div class="end">${extra}${r.phone ? `<a class="bcopy" href="tel:${esc(r.phone)}">اتصال</a>` : ''}</div></li>`;
+    const parcel = (r, extra) => `<li style="cursor:default"><div class="who"><b>${esc(r.name)}${r.code ? ' · <span class="num">#' + esc(r.code) + '</span>' : ''}</b><small style="white-space:normal">${esc([r.area || r.gov, r.cur, r.st].filter(Boolean).join(' · '))}</small>${r.reason || r.note ? `<small style="white-space:normal">${esc(r.reason || r.note)}</small>` : ''}</div><div class="end">${extra}${r.phone ? `<a class="bcopy" href="tel:${esc(r.phone)}">اتصال</a>` : ''}<button class="bcopy res" data-res="${k}" data-id="${esc(r.code)}">✓ اتقفلت</button></div></li>`;
     if (k === 'curlate') { title = 'طرود متأخرة عند المناديب'; sub = `بقالها أكتر من ${d.cur.days} يوم من ساعة ما المندوب استلمها`; body = d.cur.late.map(r => parcel(r, `<b class="pos num">${fmt(r.age)}</b><small>يوم</small>`)).join(''); }
     if (k === 'curref') { title = 'طرود اترفضت عند المناديب'; sub = 'آخر ٣ أيام · كلم العميل وشوف السبب'; body = d.cur.refused.map(r => parcel(r, r.kind === 'partial' ? '<span class="pill open">استلم جزء</span>' : '<span class="pill bad">رفض</span>')).join(''); }
     if (k === 'stock') {
@@ -1346,6 +1347,35 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     $('#sheet').innerHTML = `<div class="grab"></div><h3>${title}</h3><p class="sub" style="color:var(--muted);font-size:12px;margin:4px 0 8px">${sub}</p><ul class="list">${body || '<li class="empty">مفيش</li>'}</ul><div class="row-btns" style="margin-top:12px"><button class="abtn" id="close">قفل</button></div>`;
     $('#close').onclick = closeSheet;
     $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); history.pushState({ sheet: 1 }, '');
+  }
+  // «✓ اتقفلت»: الدوسة الأولى بتسأل، التانية بتقفل (Resolve.gs)
+  $('#sheet').addEventListener('click', e => { const b = e.target.closest('[data-res]'); if (b) { e.stopPropagation(); resolveIt(b); } });
+  async function resolveIt(b){
+    const type = b.dataset.res, id = b.dataset.id;
+    if (b.dataset.sure !== '1') {
+      b.dataset.sure = '1'; b.textContent = 'متأكد؟ دوس تاني'; b.classList.add('sure');
+      setTimeout(() => { if (b.isConnected && b.dataset.sure === '1' && !b.disabled) { b.dataset.sure = ''; b.textContent = '✓ اتقفلت'; b.classList.remove('sure'); } }, 4000);
+      return;
+    }
+    if (API && MODE === 'offline') return toast('محتاج نت عشان تقفلها');
+    b.disabled = true; b.textContent = '…';
+    try {
+      if (API) {
+        const r = await apiPost('resolve', { key: KEY, type: type, id: id });
+        if (r.error === 'unauthorized') return authLost();
+        if (!r.ok) throw new Error(r.error || 'السكربت لسه متحدّثش');
+      }
+      if (type === 'cod') { COD_ISSUES = COD_ISSUES.filter(x => String(x.tn) !== id); renderAlerts(); }
+      else if (AL.d) {
+        if (type === 'lost' || type === 'ret') AL.d[type] = AL.d[type].filter(x => String(x.tn) !== id);
+        if (AL.d.cur && type === 'curlate') AL.d.cur.late = AL.d.cur.late.filter(x => String(x.code) !== id);
+        if (AL.d.cur && type === 'curref') AL.d.cur.refused = AL.d.cur.refused.filter(x => String(x.code) !== id);
+        renderAlerts2();
+      }
+      const li = b.closest('li'), ul = li && li.parentNode; if (li) li.remove();
+      toast('✓ اتقفلت ومش هتظهر تاني');
+      if (ul && !ul.querySelector('li')) closeSheet();
+    } catch (err) { b.disabled = false; b.dataset.sure = ''; b.textContent = '✓ اتقفلت'; b.classList.remove('sure'); toast('ما اتقفلتش: ' + err.message); }
   }
   function alertsSample(){
     return { days: 7, stock: [{ code: '5043', name: 'AOLONG Printed Mini Crossbody Bag', color: '1#', qty: 0, min: 5, brand: 'AOLONG' }, { code: '2612', name: 'Backpack Kipling', color: 'Black', qty: 1, min: 5, brand: 'Kipling' }],
