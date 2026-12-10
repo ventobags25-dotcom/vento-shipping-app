@@ -78,8 +78,9 @@ function stockData_(key, quiet) {
   const u = userOf_(key);
   if (!u) throw new Error('unauthorized');
   if (!quiet) auditOnce_(u, 'فتح المخزن', '', 30);
-  const d = stockRead_(stockSS_());
+  const ss = stockSS_(), d = stockRead_(ss);
   return {
+    returns: returnsFor_(u, ss, d),   // المرتجعات اللي وصلت ومحتاجة استلام (Returns.gs) — للمخزن والمدير
     user: u,
     can: { move: stockCan_(u, 'move'), codes: stockCan_(u, 'codes') },
     palette: d.palette,
@@ -113,6 +114,12 @@ function stockPost_(e) {
       ss.getSheetByName(ST_MOVES).appendRow([new Date(), it.code, it.color, type, qty, after, u.name, note]);
       audit_(u, 'حركة مخزن: ' + type, it.v + ' · الكمية ' + qty + ' · الرصيد قبل ' + it.qty + ' وبعد ' + after + (note ? ' · ' + note : ''));
       return Object.assign(stockData_(body.key, true), { ok: true, done: { v: it.v, after: after } });
+    }
+    if (body.op === 'returnConfirm') {
+      const r = returnConfirm_(u, ss, body);
+      if (r.error) return r;
+      try { CacheService.getScriptCache().remove('RET_BOSTA'); } catch (e) {}
+      return Object.assign(stockData_(body.key, true), r);
     }
     if (body.op === 'addCodes') {
       if (!stockCan_(u, 'codes')) return { error: 'إضافة الأكواد للمدير بس' };
