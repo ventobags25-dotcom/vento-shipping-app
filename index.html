@@ -1001,7 +1001,8 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
 
   // ---------- المرتجعات: العامل يأكد إنها وصلت فتدخل المخزن ----------
   function retSample(){
-    return { canResolve: USER.role === 'admin', arrived: [
+    return { canResolve: USER.role === 'admin', otp: { code: '9455' }, arrived: [
+      { tn: '2306239858', type: 'مرتجع', customer: 'OMNIA ELKHEREBY', today: true, state: 'خارج ليك النهارده مع المندوب', count: 2, lines: [{ text: 'AOLONG Printed Mini Crossbody Bag 1# SKU 5043#', v: '5043 1#', code: '5043', color: '1#' }, { text: 'AOLONG Printed Mini Crossbody Bag 2# SKU 5043#', v: '5043 2#', code: '5043', color: '2#' }] },
       { tn: '7302200011', type: 'مرتجع', customer: 'منى إبراهيم', at: new Date().toISOString(), count: 1, lines: [{ text: 'Kipling Sling Crossbody Black SKU 2435', v: (STK.d.items[0] || {}).v || '2435 Black', code: '2435', color: 'Black' }] },
       { tn: '7302200019', type: 'استرجاع من العميل', customer: 'يوسف خالد', at: new Date().toISOString(), count: 3, lines: [{ text: 'AOLONG Mini Crossbody 2# SKU 5043#', v: (STK.d.items[1] || {}).v || '5043 2#', code: '5043', color: '2#' }, { text: 'Modern Backpack Kipling', v: '', why: 'مفيش كود في الوصف' }] }],
       coming: [{ tn: '3419122908', type: 'مرتجع', customer: 'Amr', state: 'مع المندوب', desc: 'AOLONG Printed Backpack Bag 2# 35*25 SKU 0228X', count: 1, lines: [{ text: 'AOLONG Printed Backpack Bag 2# SKU 0228X', v: '0228X 2#' }] },
@@ -1018,9 +1019,10 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if (tab) tab.dataset.badge = a.length || '';
     const when = s => s ? new Date(s).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
     box.innerHTML = `<div class="card rcard${a.length ? ' has' : ''}">
-      <h2>مرتجعات وصلت <span class="rbadge num">${fmt(a.length)}</span></h2>
-      <p class="sub">${a.length ? 'دوس على المرتجع، علّم القطع اللي وصلت سليمة، ودوس «استلمت» عشان تدخل المخزن' : 'مفيش مرتجعات مستنية استلام دلوقتي'}</p>
-      ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small></div><div class="end"><span class="pill open">استلام</span></div></li>`).join('')}</ul>` : ''}
+      <h2>مرتجعات وصلت أو جاية النهارده <span class="rbadge num">${fmt(a.length)}</span></h2>
+      ${R.otp && R.otp.code && a.some(r => r.today) ? `<p class="sub" style="margin:2px 0">🔑 كود المندوب: <b class="num" style="font-size:16px">${esc(R.otp.code)}</b></p>` : ''}
+      <p class="sub">${a.length ? 'أول ما المندوب يسلّمك: دوس على المرتجع، علّم القطع اللي وصلت سليمة، ودوس «استلمت» عشان تدخل المخزن' : 'مفيش مرتجعات مستنية استلام دلوقتي'}</p>
+      ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small>${retLines(r)}</div><div class="end">${r.today ? '<span class="pill lost">جاي النهارده</span>' : '<span class="pill open">وصل</span>'}</div></li>`).join('')}</ul>` : ''}
       ${c.length ? `<details open><summary>جاية في الطريق (${fmt(c.length)}) · <span class="num">${fmt(retPieces(c).n)}</span> قطعة</summary><ul class="list">${c.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.state, r.customer].filter(Boolean).join(' · '))}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : ''}
       ${rc.length ? `<details><summary>اتسجلت قريب</summary><ul class="list">${rc.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.status)}</b><small style="white-space:normal">${esc([r.by, r.inn ? 'دخل: ' + r.inn : '', r.out ? 'ما دخلش: ' + r.out : '', r.note].filter(Boolean).join(' · '))}</small></div><div class="end"><small>${when(r.at)}</small></div></li>`).join('')}</ul></details>` : ''}
     </div>`;
@@ -1041,16 +1043,19 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     const el = $('#hret'); if (!el) return;
     const R = STK.d && (STK.d.returns || (!API && ['admin', 'wh'].includes(USER.role) ? (STK.retDemo = STK.retDemo || retSample()) : null));
     if (!R || R.error) { el.hidden = true; return; }
-    const a = R.arrived || [], c = R.coming || [], p = retPieces(c);
-    if (!a.length && !c.length) { el.hidden = true; return; }
+    const all = R.arrived || [], t = all.filter(r => r.today), a = all.filter(r => !r.today), c = R.coming || [], p = retPieces(c), pt = retPieces(t);
+    if (!all.length && !c.length) { el.hidden = true; return; }
     el.hidden = false;
+    const chips = q => `<span class="rchips">${q.by.map(([v, k]) => `<span class="rchip num" dir="ltr">${esc(v)}${k > 1 ? ' ×' + k : ''}</span>`).join('')}${q.unk ? `<span class="rchip bad">${fmt(q.unk)} مش متعرفة</span>` : ''}</span>`;
     el.innerHTML = `<h2>📦 المرتجعات</h2>
+      ${t.length && !R.viewOnly ? `<button class="card alert warn" id="hret-today" style="margin:8px 0"><span class="an num">${fmt(t.length)}</span><span><b>جاي النهارده مع المندوب${R.otp && R.otp.code ? ' · الكود <span class="num">' + esc(R.otp.code) + '</span>' : ''}</b><small><span class="num">${fmt(pt.n)}</span> قطعة · لما يسلّمك دوس واستلمه</small></span><span class="ar">‹</span></button>${chips(pt)}` : ''}
       ${a.length && !R.viewOnly ? `<button class="card alert" id="hret-go" style="margin:8px 0"><span class="an num">${fmt(a.length)}</span><span><b>مرتجع وصل ومستني الاستلام</b><small>دوس واستلمه عشان القطع ترجع المخزن أوتوماتيك</small></span><span class="ar">‹</span></button>` : ''}
-      ${c.length ? `<p class="sub" style="margin:6px 0">جاي في الطريق: <b class="num">${fmt(c.length)}</b> مرتجع · <b class="num">${fmt(p.n)}</b> قطعة${p.unk ? ` (<span class="num">${fmt(p.unk)}</span> مش متعرفة)` : ''}</p>
-      <span class="rchips">${p.by.map(([v, k]) => `<span class="rchip num" dir="ltr">${esc(v)}${k > 1 ? ' ×' + k : ''}</span>`).join('')}</span>
+      ${c.length ? `<p class="sub" style="margin:10px 0 6px">لسه في الطريق: <b class="num">${fmt(c.length)}</b> مرتجع · <b class="num">${fmt(p.n)}</b> قطعة</p>
+      ${chips(p)}
       <div class="row-btns" style="margin-top:10px"><button class="abtn" id="hret-list">اعرض المرتجعات بالتفصيل</button></div>` : ''}`;
     const toStock = () => { go('stock'); setTimeout(() => { const b = $('#sret'); if (b) b.scrollIntoView({ block: 'start' }); }, 300); };
     if ($('#hret-go')) $('#hret-go').onclick = toStock;
+    if ($('#hret-today')) $('#hret-today').onclick = toStock;
     if ($('#hret-list')) $('#hret-list').onclick = toStock;
   }
   function openReturn(tn){
@@ -1065,10 +1070,21 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       ${r.lines.map((l, i) => `<label class="rline"><input type="checkbox" data-i="${i}" ${l.v ? 'checked' : admin ? '' : 'disabled'}><span class="t"><b>${l.v ? esc(l.v) : 'قطعة مش متعرفة'}</b><small>${esc(l.text)}</small>${!l.v ? (admin ? `<small style="color:var(--critical)">${esc(l.why || '')} · اختار الكود واللون الصح:</small><select data-pick="${i}"><option value="">— اختار —</option>${opts(l.code)}</select>` : `<small style="color:var(--critical)">${esc(l.why || '')} · المدير هيختار الكود الصح، سيبها جنب</small>`) : ''}</span></label>`).join('')}
       <div class="field" style="margin-top:12px"><label for="r-note">ملاحظة (لو فيه قطعة ناقصة أو تالفة)</label><input type="text" id="r-note" placeholder="مثلاً: الشنطة السودا مقطوعة" autocomplete="off"></div>
       <div class="row-btns"><button class="abtn pri" id="r-save">استلمت</button><button class="abtn" id="close">قفل</button></div>
+      ${admin ? '<div class="row-btns" style="margin-top:8px"><button class="abtn" id="r-old">استلمته قبل كده · اقفله من غير ما يدخل المخزن</button></div>' : ''}
       <div class="msg" id="r-msg"></div>`;
     $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); history.pushState({ sheet: 1 }, '');
     $('#close').onclick = () => closeSheet();
     $$('#sheet select[data-pick]').forEach(s => s.onchange = () => { const cb = $(`#sheet input[data-i="${s.dataset.pick}"]`); cb.checked = !!s.value; });
+    if ($('#r-old')) $('#r-old').onclick = async () => {
+      const b = $('#r-old');
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'متأكد؟ القطع مش هتدخل المخزن · دوس تاني'; return; }
+      b.disabled = true; $('#r-msg').className = 'msg'; $('#r-msg').textContent = 'بنسجّل…';
+      try {
+        if (!API) { R.arrived = R.arrived.filter(x => x.tn !== tn); toast('عرض تجريبي: اتقفل ✓'); closeSheet(); renderReturns(); renderHomeRet(); return; }
+        await stockPost({ op: 'returnConfirm', tn, old: true, got: [], note: $('#r-note').value.trim() });
+        closeSheet(); toast('اتقفل من غير ما يدخل المخزن ✓');
+      } catch (err) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = err.message; b.disabled = false; b.dataset.sure = ''; }
+    };
     $('#r-save').onclick = async () => {
       const got = r.lines.map((l, i) => !!$(`#sheet input[data-i="${i}"]`).checked), pick = {};
       $$('#sheet select[data-pick]').forEach(s => { if (s.value) pick[s.dataset.pick] = s.value; });
@@ -1077,7 +1093,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       if (n < r.lines.length && !note) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = 'فيه قطع مش متعلّمة: اكتب في الملاحظة إيه اللي حصل'; return; }
       const btn = $('#r-save'); btn.disabled = true; $('#r-msg').className = 'msg'; $('#r-msg').textContent = 'بنسجّل…';
       try {
-        if (!API) { R.arrived = R.arrived.filter(x => x.tn !== tn); toast('عرض تجريبي: اتسجل ✓'); closeSheet(); renderReturns(); return; }
+        if (!API) { R.arrived = R.arrived.filter(x => x.tn !== tn); toast('عرض تجريبي: اتسجل ✓'); closeSheet(); renderReturns(); renderHomeRet(); return; }
         const d = await stockPost({ op: 'returnConfirm', tn, got, pick, note });
         closeSheet(); toast(d.added ? 'دخل المخزن ' + d.added + ' قطعة ✓' : 'اتسجل ✓');
       } catch (err) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = err.message; btn.disabled = false; }

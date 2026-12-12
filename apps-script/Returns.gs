@@ -110,7 +110,8 @@ function retBosta_() {
   bostaSearch_(RET_OPEN_STATES, 2).forEach(x => {
     const t = x.type && x.type.value;
     if (t !== 'Return to Origin' && t !== 'Customer Return Pickup') return;
-    coming.push({ tn: String(x.trackingNumber), type: RET_TYPES[t], customer: name(x), state: BOSTA_STATE_AR[x.state && x.state.code] || '', desc: desc(x), count: cnt(x) });
+    const sc = String(x.state && x.state.code), today = sc === '41';   // 41: المندوب طالع بيه ليك (اللي جاي بكود الـ OTP)
+    coming.push({ tn: String(x.trackingNumber), type: RET_TYPES[t], customer: name(x), state: today ? 'خارج ليك النهارده مع المندوب' : (BOSTA_STATE_AR[sc] || ''), desc: desc(x), count: cnt(x), today: today });
   });
   const out = { arrived: arrived, coming: coming };
   try { cache.put('RET_BOSTA', JSON.stringify(out), 180); } catch (e) {}
@@ -136,12 +137,16 @@ function returnsFor_(u, ss, d) {
   if (!retCan_(u)) return null;
   try {
     const b = retBosta_(), cu = retCur_(), dn = retDone_(ss);
-    b.arrived = b.arrived.concat(cu.arrived); b.coming = b.coming.concat(cu.coming);
+    // اللي المندوب طالع بيه النهارده بيتحسب مع اللي وصل، عشان تقدر تدوس «استلمت» أول ما يسلّمه
+    const today = b.coming.filter(r => r.today);
+    b.arrived = b.arrived.concat(today, cu.arrived); b.coming = b.coming.filter(r => !r.today).concat(cu.coming);
     const arrived = b.arrived.filter(r => !dn.done[r.tn]).map(r => {
       const lines = retParse_(r.desc, byCode);
       return Object.assign({}, r, { lines: lines, mismatch: r.count && r.count !== lines.length ? r.count : 0 });
     });
-    return { arrived: arrived, coming: withLines(b.coming), recent: dn.recent, canResolve: u.role === 'admin' };
+    let otp = null;
+    try { otp = typeof returnOtp_ === 'function' ? returnOtp_() : null; } catch (e) {}
+    return { arrived: arrived, coming: withLines(b.coming), recent: dn.recent, canResolve: u.role === 'admin', otp: otp };
   } catch (e) {
     log_('returns', '', String(e.message || e));
     return { error: String(e.message || e) };
@@ -159,6 +164,13 @@ function returnConfirm_(u, ss, body) {
   const rec = (r || []).find(x => x.tn === tn);
   if (!rec) return { error: 'المرتجع ده مش في قايمة اللي وصلوا' };
   const got = Array.isArray(body.got) ? body.got : [], pick = body.pick || {}, note = String(body.note || '').slice(0, 300);
+  // المدير: مرتجع قديم اتستلم قبل السيستم → يختفي من غير ما يدخل المخزن تاني
+  if (body.old) {
+    if (u.role !== 'admin') return { error: 'ده للمدير بس' };
+    retSheet_(ss).appendRow([tn, rec.type, rec.customer, rec.at ? new Date(rec.at) : '', 'اتستلم قبل كده', '', '', note || 'اتقفل من غير ما يدخل المخزن', u.name, new Date()]);
+    audit_(u, 'قفل مرتجع قديم', tn + ' · من غير ما يدخل المخزن');
+    return { ok: true, status: 'اتستلم قبل كده', added: 0 };
+  }
   const inn = [], out = [], rows = [], bal = {};
   rec.lines.forEach((ln, i) => {
     let v = ln.v;
