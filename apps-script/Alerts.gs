@@ -130,6 +130,12 @@ function alertsRun(silent) {
     }
   } catch (e) { log_('alerts', '', 'المناديب: ' + (e.message || e)); }
 
+  // ---------- 5) المرتجعات اليومية (Returns.gs): أول ما يوصل كود المندوب ----------
+  try {
+    const rt = typeof retTodayMail_ === 'function' ? retTodayMail_(silent) : null;
+    if (rt) { sections.push(alertTable_(rt.title, rt.head, rt.rows)); wa.push(rt.wa); }
+  } catch (e) { log_('alerts', '', 'المرتجعات: ' + (e.message || e)); }
+
   // تحويلات بوسطة: بتتحدث مع كل تشييك (Money.gs)
   try { if (typeof cashSync_ === 'function') cashSync_(150000); } catch (e) { log_('alerts', '', 'التحويلات: ' + (e.message || e)); }
 
