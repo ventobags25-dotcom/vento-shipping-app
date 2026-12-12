@@ -145,6 +145,7 @@ select,textarea,input[type=text],input[type=search],input[type=url],input[type=n
 .blist li .who small{white-space:normal}
 .blist li:not(.on) .who small.d{white-space:nowrap}
 .bcopy{border:1px solid var(--border);background:var(--surface);color:var(--text-2);border-radius:8px;padding:2px 8px;font-size:11.5px;font-weight:700}
+.rchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.rchip{border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700}.rchip.bad{color:var(--critical);font-weight:600}
 .bcopy.res{color:#15803d;border-color:#86efac;margin-inline-start:4px;cursor:pointer}.bcopy.res.sure{background:#15803d;color:#fff;border-color:#15803d}
 .more{display:block;width:100%;margin-top:8px;border:1px solid var(--border);background:var(--surface);border-radius:11px;padding:9px;font-weight:700;color:var(--text-2)}
 
@@ -320,6 +321,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     </div>
     <div id="alerts"></div>
     <div id="alerts2"></div>
+    <div class="card" id="hret" hidden></div>
     <div class="card adminonly" id="ccard">
       <h2>💰 تحويلات بوسطة</h2>
       <p class="sub">التحويل الجاي من بوسطة وهينزلك فيه كام · دوس عليه تشوف شحناته</p>
@@ -611,7 +613,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if (busy) return; busy = true;
     $('#refresh').classList.add('spin');
     try {
-      if (!API) { MODE = 'demo'; onData(sampleData()); bostaLoad(); alertsLoad(); cashLoad(); curLoad(); banner('ده عرض تجريبي ببيانات وهمية. حط رابط الشيت من الإعدادات عشان تشوف أوردراتك الحقيقية.'); return; }
+      if (!API) { MODE = 'demo'; onData(sampleData()); bostaLoad(); alertsLoad(); cashLoad(); curLoad(); stockLoad(); banner('ده عرض تجريبي ببيانات وهمية. حط رابط الشيت من الإعدادات عشان تشوف أوردراتك الحقيقية.'); return; }
       if (!KEY) { authLost(); return; }
       const url = API + (API.includes('?') ? '&' : '?') + 'api=1&key=' + encodeURIComponent(KEY) + devQ() + '&t=' + Date.now();
       const res = await fetch(url, { cache: 'no-store', redirect: 'follow' });
@@ -624,6 +626,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       try { LS.set('cache', JSON.stringify(d)); } catch(e){}
       onData(d);
       bostaLoad(manual); alertsLoad(manual); cashLoad(manual); curLoad(manual);
+      if (state.view !== 'stock' && (manual || Date.now() - (STK.at || 0) > 120000)) stockLoad();   // كارت المرتجعات في الرئيسية
       if (manual) toast('اتحدّث ✓');
     } catch (err) {
       const cached = LS.get('cache', '');
@@ -970,6 +973,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       if (d.error) throw new Error(d.error);
       if (!Array.isArray(d.items)) throw new Error('السكريبت لسه متحدّثش بجزء المخزن');
       try { LS.set('stock', JSON.stringify(d)); } catch (e) {}
+      STK.at = Date.now();
       stockOn(d);
       if (manual) toast('المخزن اتحدّث ✓');
     } catch (err) {
@@ -996,7 +1000,8 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     return { canResolve: USER.role === 'admin', arrived: [
       { tn: '7302200011', type: 'مرتجع', customer: 'منى إبراهيم', at: new Date().toISOString(), count: 1, lines: [{ text: 'Kipling Sling Crossbody Black SKU 2435', v: (STK.d.items[0] || {}).v || '2435 Black', code: '2435', color: 'Black' }] },
       { tn: '7302200019', type: 'استرجاع من العميل', customer: 'يوسف خالد', at: new Date().toISOString(), count: 3, lines: [{ text: 'AOLONG Mini Crossbody 2# SKU 5043#', v: (STK.d.items[1] || {}).v || '5043 2#', code: '5043', color: '2#' }, { text: 'Modern Backpack Kipling', v: '', why: 'مفيش كود في الوصف' }] }],
-      coming: [{ tn: '3419122908', type: 'مرتجع', customer: 'Amr', state: 'مع المندوب', desc: 'AOLONG Printed Backpack Bag 2# 35*25 SKU 0228X', count: 1 }],
+      coming: [{ tn: '3419122908', type: 'مرتجع', customer: 'Amr', state: 'مع المندوب', desc: 'AOLONG Printed Backpack Bag 2# 35*25 SKU 0228X', count: 1, lines: [{ text: 'AOLONG Printed Backpack Bag 2# SKU 0228X', v: '0228X 2#' }] },
+        { tn: 'CUR569', type: 'مرتجع مندوب', customer: 'غاده يسرى', state: 'مرتجع مع الراسل · ادم يوسف', desc: '', count: 0, lines: [{ text: 'Kipling Sling 1#', v: '2435 Black' }, { text: 'AOLONG Printed Backpack Bag 2#', v: '0228X 2#' }, { text: 'Modern Backpack', v: '', why: 'مفيش كود' }] }],
       recent: [{ tn: '2306239858', type: 'مرتجع', status: 'استلمت كامل', inn: '5043 1#، 5043 2#', out: '', by: 'أحمد', at: new Date().toISOString() }] };
   }
   function renderReturns(){
@@ -1012,9 +1017,37 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       <h2>مرتجعات وصلت <span class="rbadge num">${fmt(a.length)}</span></h2>
       <p class="sub">${a.length ? 'دوس على المرتجع، علّم القطع اللي وصلت سليمة، ودوس «استلمت» عشان تدخل المخزن' : 'مفيش مرتجعات مستنية استلام دلوقتي'}</p>
       ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small></div><div class="end"><span class="pill open">استلام</span></div></li>`).join('')}</ul>` : ''}
-      ${c.length ? `<details><summary>جاية في الطريق من بوسطة (${fmt(c.length)})</summary><ul class="list">${c.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.state, r.customer, r.desc].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></details>` : ''}
+      ${c.length ? `<details open><summary>جاية في الطريق (${fmt(c.length)}) · <span class="num">${fmt(retPieces(c).n)}</span> قطعة</summary><ul class="list">${c.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.state, r.customer].filter(Boolean).join(' · '))}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : ''}
       ${rc.length ? `<details><summary>اتسجلت قريب</summary><ul class="list">${rc.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.status)}</b><small style="white-space:normal">${esc([r.by, r.inn ? 'دخل: ' + r.inn : '', r.out ? 'ما دخلش: ' + r.out : '', r.note].filter(Boolean).join(' · '))}</small></div><div class="end"><small>${when(r.at)}</small></div></li>`).join('')}</ul></details>` : ''}
     </div>`;
+  }
+  // القطع اللي في المرتجع: كود ولون، واللي مش متعرف بيبان بالوصف
+  function retLines(r){
+    const l = r.lines || [];
+    if (!l.length) return r.desc ? `<small style="white-space:normal">${esc(r.desc)}</small>` : '';
+    return `<span class="rchips">${l.map(x => x.v ? `<span class="rchip num" dir="ltr">${esc(x.v)}</span>` : `<span class="rchip bad" title="${esc(x.why || '')}">${esc(x.text.slice(0, 40))}</span>`).join('')}</span>`;
+  }
+  function retPieces(list){
+    const m = new Map(); let n = 0, unk = 0;
+    list.forEach(r => (r.lines || []).forEach(x => { n++; if (x.v) m.set(x.v, (m.get(x.v) || 0) + 1); else unk++; }));
+    return { n, unk, by: [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) };
+  }
+  // كارت في الرئيسية: إيه اللي وصل ومحتاج استلام، وإيه اللي جاي بالظبط
+  function renderHomeRet(){
+    const el = $('#hret'); if (!el) return;
+    const R = STK.d && (STK.d.returns || (!API && ['admin', 'wh'].includes(USER.role) ? (STK.retDemo = STK.retDemo || retSample()) : null));
+    if (!R || R.error) { el.hidden = true; return; }
+    const a = R.arrived || [], c = R.coming || [], p = retPieces(c);
+    if (!a.length && !c.length) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = `<h2>📦 المرتجعات</h2>
+      ${a.length && !R.viewOnly ? `<button class="card alert" id="hret-go" style="margin:8px 0"><span class="an num">${fmt(a.length)}</span><span><b>مرتجع وصل ومستني الاستلام</b><small>دوس واستلمه عشان القطع ترجع المخزن أوتوماتيك</small></span><span class="ar">‹</span></button>` : ''}
+      ${c.length ? `<p class="sub" style="margin:6px 0">جاي في الطريق: <b class="num">${fmt(c.length)}</b> مرتجع · <b class="num">${fmt(p.n)}</b> قطعة${p.unk ? ` (<span class="num">${fmt(p.unk)}</span> مش متعرفة)` : ''}</p>
+      <span class="rchips">${p.by.map(([v, k]) => `<span class="rchip num" dir="ltr">${esc(v)}${k > 1 ? ' ×' + k : ''}</span>`).join('')}</span>
+      <div class="row-btns" style="margin-top:10px"><button class="abtn" id="hret-list">اعرض المرتجعات بالتفصيل</button></div>` : ''}`;
+    const toStock = () => { go('stock'); setTimeout(() => { const b = $('#sret'); if (b) b.scrollIntoView({ block: 'start' }); }, 300); };
+    if ($('#hret-go')) $('#hret-go').onclick = toStock;
+    if ($('#hret-list')) $('#hret-list').onclick = toStock;
   }
   function openReturn(tn){
     const R = STK.d && (STK.d.returns || STK.retDemo); const r = R && (R.arrived || []).find(x => x.tn === tn); if (!r) return;
@@ -1051,7 +1084,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   function stockOn(d){
     STK.d = d; $('#serr').hidden = true;
     if (d.user && API) { USER = d.user; if (!['admin','cs','wh'].includes(USER.role)) USER.role = 'cs'; document.body.dataset.role = USER.role; }
-    renderStock(); renderReturns();
+    renderStock(); renderReturns(); renderHomeRet();
   }
 
   function renderStock(){
@@ -1637,6 +1670,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if (!API || !KEY) return;
     const c = LS.get('cache', ''); if (!c) return;
     try { MODE = 'boot'; onData(JSON.parse(c)); setDot(); } catch (e) { MODE = 'demo'; return; }
+    if (!STK.d) { const v = LS.get('stock', ''); if (v) { try { STK.d = JSON.parse(v); renderHomeRet(); } catch (e) {} } }
     [['bosta', BO, renderBosta], ['cash', CA, renderCash], ['cur', KU, renderCur], ['alerts', AL, renderAlerts2]].forEach(([k, o, r]) => {
       const v = LS.get(k, ''); if (!v || o.d) return;
       try { o.d = JSON.parse(v); r(); } catch (e) {}

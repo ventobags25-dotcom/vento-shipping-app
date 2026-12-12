@@ -125,21 +125,23 @@ function retCur_() {
 
 // اللي بيروح للتطبيق مع بيانات المخزن
 function returnsFor_(u, ss, d) {
+  const byCode = {};
+  d.items.forEach(it => { (byCode[String(it.code).toUpperCase()] = byCode[String(it.code).toUpperCase()] || []).push(it); });
+  // اللي جاي في الطريق: بنقرا القطع من الوصف عشان يبان إيه بالظبط اللي راجع (كود ولون)
+  const withLines = list => list.map(r => Object.assign({}, r, { lines: retParse_(r.desc, byCode) }));
   if (u && u.role === 'cs') {   // خدمة العملاء: يشوفوا اللي جاي في الطريق بس، من غير أي تعديل
-    try { return { viewOnly: true, coming: retBosta_().coming.concat(retCur_().coming) }; }
+    try { return { viewOnly: true, coming: withLines(retBosta_().coming.concat(retCur_().coming)) }; }
     catch (e) { return { viewOnly: true, error: String(e.message || e) }; }
   }
   if (!retCan_(u)) return null;
   try {
-    const byCode = {};
-    d.items.forEach(it => { (byCode[String(it.code).toUpperCase()] = byCode[String(it.code).toUpperCase()] || []).push(it); });
     const b = retBosta_(), cu = retCur_(), dn = retDone_(ss);
     b.arrived = b.arrived.concat(cu.arrived); b.coming = b.coming.concat(cu.coming);
     const arrived = b.arrived.filter(r => !dn.done[r.tn]).map(r => {
       const lines = retParse_(r.desc, byCode);
       return Object.assign({}, r, { lines: lines, mismatch: r.count && r.count !== lines.length ? r.count : 0 });
     });
-    return { arrived: arrived, coming: b.coming, recent: dn.recent, canResolve: u.role === 'admin' };
+    return { arrived: arrived, coming: withLines(b.coming), recent: dn.recent, canResolve: u.role === 'admin' };
   } catch (e) {
     log_('returns', '', String(e.message || e));
     return { error: String(e.message || e) };
