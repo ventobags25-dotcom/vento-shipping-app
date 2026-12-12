@@ -140,7 +140,9 @@ function returnsFor_(u, ss, d) {
     // اللي المندوب طالع بيه النهارده بيتحسب مع اللي وصل، عشان تقدر تدوس «استلمت» أول ما يسلّمه
     const today = b.coming.filter(r => r.today);
     b.arrived = b.arrived.concat(today, cu.arrived); b.coming = b.coming.filter(r => !r.today).concat(cu.coming);
-    const arrived = b.arrived.filter(r => !dn.done[r.tn]).map(r => {
+    // المرتجعات اليومية بس: اللي جاي مع المندوب النهارده أو اللي وصل النهارده (القديم ما بيظهرش)
+    const tday = retDay_(Date.now());
+    const arrived = b.arrived.filter(r => !dn.done[r.tn] && (r.today || (r.at && retDay_(r.at) === tday))).map(r => {
       const lines = retParse_(r.desc, byCode);
       return Object.assign({}, r, { lines: lines, mismatch: r.count && r.count !== lines.length ? r.count : 0 });
     });
@@ -151,6 +153,28 @@ function returnsFor_(u, ss, d) {
     log_('returns', '', String(e.message || e));
     return { error: String(e.message || e) };
   }
+}
+
+function retDay_(t) { return Utilities.formatDate(new Date(t), TZ, 'yyyy-MM-dd'); }
+
+// إيميل المرتجعات اليومية: أول ما بوسطة تبعت كود المندوب، بيتبعت مرة واحدة باللي جاي النهارده وقطعه (من alertsRun)
+function retTodayMail_(silent) {
+  const o = typeof returnOtp_ === 'function' ? returnOtp_(true) : null;
+  if (!o || !o.code || retDay_(o.at) !== retDay_(Date.now())) return null;
+  const p = PropertiesService.getScriptProperties(), key = retDay_(o.at) + ':' + o.code;
+  if (p.getProperty('RET_OTP_SENT') === key) return null;
+  const ss = stockSS_(), r = returnsFor_({ role: 'admin', name: 'السيستم' }, ss, stockRead_(ss)) || {};
+  const t = (r.arrived || []).filter(x => x.today);
+  if (!t.length) return null;   // بوسطة لسه ما طلّعتهمش مع المندوب: نجرب التشييك الجاي
+  p.setProperty('RET_OTP_SENT', key);
+  if (silent) return null;
+  const pcs = l => l.map(x => x.v || ('⚠️ ' + x.text)).join(' + ');
+  return {
+    title: '📦 مرتجعات جاية النهارده مع المندوب · الكود ' + o.code + ' (' + t.length + ')',
+    head: ['البوليصة', 'النوع', 'العميل', 'القطع'],
+    rows: t.map(x => ['<b>' + x.tn + '</b>', x.type, x.customer, pcs(x.lines)]),
+    wa: '📦 مرتجعات النهارده (الكود ' + o.code + '):\n' + t.map(x => x.tn + ' · ' + pcs(x.lines)).join('\n')
+  };
 }
 
 // ---------- تأكيد الاستلام ----------

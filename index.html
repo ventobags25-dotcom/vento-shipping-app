@@ -1019,11 +1019,11 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if (tab) tab.dataset.badge = a.length || '';
     const when = s => s ? new Date(s).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
     box.innerHTML = `<div class="card rcard${a.length ? ' has' : ''}">
-      <h2>مرتجعات وصلت أو جاية النهارده <span class="rbadge num">${fmt(a.length)}</span></h2>
+      <h2>مرتجعات النهارده <span class="rbadge num">${fmt(a.length)}</span></h2>
       ${R.otp && R.otp.code && a.some(r => r.today) ? `<p class="sub" style="margin:2px 0">🔑 كود المندوب: <b class="num" style="font-size:16px">${esc(R.otp.code)}</b></p>` : ''}
-      <p class="sub">${a.length ? 'أول ما المندوب يسلّمك: دوس على المرتجع، علّم القطع اللي وصلت سليمة، ودوس «استلمت» عشان تدخل المخزن' : 'مفيش مرتجعات مستنية استلام دلوقتي'}</p>
-      ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small>${retLines(r)}</div><div class="end">${r.today ? '<span class="pill lost">جاي النهارده</span>' : '<span class="pill open">وصل</span>'}</div></li>`).join('')}</ul>` : ''}
-      ${c.length ? `<details open><summary>جاية في الطريق (${fmt(c.length)}) · <span class="num">${fmt(retPieces(c).n)}</span> قطعة</summary><ul class="list">${c.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.state, r.customer].filter(Boolean).join(' · '))}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : ''}
+      <p class="sub">${a.length ? 'أول ما المندوب يسلّمك: دوس على المرتجع، علّم القطع اللي وصلت سليمة، ودوس «استلمت» عشان تدخل المخزن' : 'مفيش مرتجعات النهارده'}</p>
+      ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small>${retLines(r)}</div><div class="end">${r.today ? '<span class="pill lost">جاي النهارده</span>' : '<span class="pill open">وصل النهارده</span>'}</div></li>`).join('')}</ul>` : ''}
+      ${c.length ? `<details><summary>لسه في الطريق (${fmt(c.length)}) · <span class="num">${fmt(retPieces(c).n)}</span> قطعة</summary><ul class="list">${c.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.state, r.customer].filter(Boolean).join(' · '))}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : ''}
       ${rc.length ? `<details><summary>اتسجلت قريب</summary><ul class="list">${rc.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.status)}</b><small style="white-space:normal">${esc([r.by, r.inn ? 'دخل: ' + r.inn : '', r.out ? 'ما دخلش: ' + r.out : '', r.note].filter(Boolean).join(' · '))}</small></div><div class="end"><small>${when(r.at)}</small></div></li>`).join('')}</ul></details>` : ''}
     </div>`;
   }
@@ -1043,13 +1043,13 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     const el = $('#hret'); if (!el) return;
     const R = STK.d && (STK.d.returns || (!API && ['admin', 'wh'].includes(USER.role) ? (STK.retDemo = STK.retDemo || retSample()) : null));
     if (!R || R.error) { el.hidden = true; return; }
-    const all = R.arrived || [], t = all.filter(r => r.today), a = all.filter(r => !r.today), c = R.coming || [], p = retPieces(c), pt = retPieces(t);
-    if (!all.length && !c.length) { el.hidden = true; return; }
+    const all = R.arrived || [], t = all.filter(r => r.today), a = all.filter(r => !r.today), c = [], p = retPieces(c), pt = retPieces(t);
+    if (!all.length) { el.hidden = true; return; }
     el.hidden = false;
     const chips = q => `<span class="rchips">${q.by.map(([v, k]) => `<span class="rchip num" dir="ltr">${esc(v)}${k > 1 ? ' ×' + k : ''}</span>`).join('')}${q.unk ? `<span class="rchip bad">${fmt(q.unk)} مش متعرفة</span>` : ''}</span>`;
     el.innerHTML = `<h2>📦 المرتجعات</h2>
       ${t.length && !R.viewOnly ? `<button class="card alert warn" id="hret-today" style="margin:8px 0"><span class="an num">${fmt(t.length)}</span><span><b>جاي النهارده مع المندوب${R.otp && R.otp.code ? ' · الكود <span class="num">' + esc(R.otp.code) + '</span>' : ''}</b><small><span class="num">${fmt(pt.n)}</span> قطعة · لما يسلّمك دوس واستلمه</small></span><span class="ar">‹</span></button>${chips(pt)}` : ''}
-      ${a.length && !R.viewOnly ? `<button class="card alert" id="hret-go" style="margin:8px 0"><span class="an num">${fmt(a.length)}</span><span><b>مرتجع وصل ومستني الاستلام</b><small>دوس واستلمه عشان القطع ترجع المخزن أوتوماتيك</small></span><span class="ar">‹</span></button>` : ''}
+      ${a.length && !R.viewOnly ? `<button class="card alert" id="hret-go" style="margin:8px 0"><span class="an num">${fmt(a.length)}</span><span><b>مرتجع وصل النهارده ومستني الاستلام</b><small>دوس واستلمه عشان القطع ترجع المخزن أوتوماتيك</small></span><span class="ar">‹</span></button>` : ''}
       ${c.length ? `<p class="sub" style="margin:10px 0 6px">لسه في الطريق: <b class="num">${fmt(c.length)}</b> مرتجع · <b class="num">${fmt(p.n)}</b> قطعة</p>
       ${chips(p)}
       <div class="row-btns" style="margin-top:10px"><button class="abtn" id="hret-list">اعرض المرتجعات بالتفصيل</button></div>` : ''}`;
