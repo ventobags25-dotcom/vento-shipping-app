@@ -96,11 +96,13 @@ function compRows_(ss) {
 }
 function compList_(ss) { return compRows_(ss).filter(String); }
 
-function stockData_(key) {
+function stockData_(key, quiet) {
   const u = userOf_(key);
   if (!u) throw new Error('unauthorized');
-  const d = stockRead_(stockSS_());
+  if (!quiet) auditOnce_(u, 'فتح المخزن', '', 30);
+  const ss = stockSS_(), d = stockRead_(ss);
   return {
+    returns: returnsFor_(u, ss, d),   // المرتجعات اللي وصلت ومحتاجة استلام (Returns.gs) — للمخزن والمدير، وخدمة العملاء يشوفوا الجاي بس
     user: u,
     can: { move: stockCan_(u, 'move'), codes: stockCan_(u, 'codes') },
     palette: d.palette,
@@ -113,6 +115,7 @@ function stockData_(key) {
 function stockPost_(e) {
   let body = {};
   try { body = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return { error: 'bad request' }; }
+  setReq_(e, body);
   const u = userOf_(body.key);
   if (!u) return { error: 'unauthorized' };
   const lock = LockService.getScriptLock();
@@ -146,7 +149,14 @@ function stockPost_(e) {
       if (after < 0) return { error: 'الكمية أكبر من الرصيد (' + it.qty + ')' };
       const note = String(body.note || '').slice(0, 200);
       ss.getSheetByName(ST_MOVES).appendRow([new Date(), it.code, it.color, type, qty, after, u.name, note]);
-      return Object.assign(stockData_(body.key), { ok: true, done: { v: it.v, after: after } });
+      audit_(u, 'حركة مخزن: ' + type, it.v + ' · الكمية ' + qty + ' · الرصيد قبل ' + it.qty + ' وبعد ' + after + (note ? ' · ' + note : ''));
+      return Object.assign(stockData_(body.key, true), { ok: true, done: { v: it.v, after: after } });
+    }
+    if (body.op === 'returnConfirm') {
+      const r = returnConfirm_(u, ss, body);
+      if (r.error) return r;
+      try { CacheService.getScriptCache().remove('RET_BOSTA'); } catch (e) {}
+      return Object.assign(stockData_(body.key, true), r);
     }
     if (body.op === 'addCodes') {
       if (!stockCan_(u, 'codes')) return { error: 'إضافة الأكواد للمدير بس' };
@@ -168,7 +178,8 @@ function stockPost_(e) {
         sh.getRange(start, 1, rows.length, 1).setNumberFormat('@');
         sh.getRange(start, 1, rows.length, 5).setValues(rows);
       }
-      return Object.assign(stockData_(body.key), { ok: true, added: rows.length, skipped: skipped });
+      if (rows.length || skipped.length) audit_(u, 'إضافة أكواد', 'اتضاف ' + rows.length + ': ' + rows.map(r => r[0] + ' ' + r[2]).join('، ').slice(0, 300) + (skipped.length ? ' · اتساب ' + skipped.length : ''));
+      return Object.assign(stockData_(body.key, true), { ok: true, added: rows.length, skipped: skipped });
     }
     if (body.op === 'setMin') {
       if (!stockCan_(u, 'codes')) return { error: 'تغيير حد التنبيه للمدير بس' };
@@ -180,7 +191,8 @@ function stockPost_(e) {
       if (!hit.length) return { error: 'الكود ده مش موجود في الشيت' };
       const sh = ss.getSheetByName(ST_CODES);
       hit.forEach(it => sh.getRange(it.row, 4).setValue(min));
-      return Object.assign(stockData_(body.key), { ok: true, changed: hit.length });
+      audit_(u, 'تغيير حد التنبيه', hit.map(it => it.v + ' من ' + it.min).join('، ').slice(0, 300) + ' → ' + min);
+      return Object.assign(stockData_(body.key, true), { ok: true, changed: hit.length });
     }
     return { error: 'unknown op' };
   } catch (err) {
