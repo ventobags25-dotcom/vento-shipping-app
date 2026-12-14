@@ -88,22 +88,23 @@ function retBosta_() {
   const cache = CacheService.getScriptCache(), hit = cache.get('RET_BOSTA');
   if (hit) return JSON.parse(hit);
   const from = retFrom_();
-  const when = x => { const t = new Date(x.updatedAt || x.createdAt).getTime(); return isNaN(t) ? 0 : t; };
   const desc = x => ((x.specs && x.specs.packageDetails && x.specs.packageDetails.description) || '').trim();
   const cnt = x => (x.specs && x.specs.packageDetails && x.specs.packageDetails.itemsCount) || 0;
   const name = x => ((x.receiver && (x.receiver.fullName || x.receiver.firstName)) || '').replace(/["\s]+/g, ' ').trim();
 
+  // وقت رجوعه الحقيقي (بوسطة بتغيّر updatedAt على المرتجعات القديمة كل شوية، فكانت بتبان كأنها وصلت النهارده)
+  const backAt = x => { const s = x.state || {}, t = new Date(s.returnedToBusiness || s.deliveryTime || x.updatedAt || x.createdAt).getTime(); return isNaN(t) ? 0 : t; };
   const arrived = [];
   bostaSearch_(['46'], 2).forEach(x => {
     const t = x.type && x.type.value;
-    if (!RET_TYPES[t] || when(x) < from) return;
+    if (!RET_TYPES[t] || backAt(x) < from) return;
     let d = desc(x), n = cnt(x);
     if (t === 'Customer Return Pickup') {
       const det = getDelivery_(x.trackingNumber) || {}, rs = det.returnSpecs && det.returnSpecs.packageDetails;
       if (rs) { d = (rs.description || '').trim(); n = rs.itemsCount || n; }
     }
     if (t === 'Exchange') { const m = /المرتجع\s*([^)]*)\)/.exec(d); d = m ? m[1].trim() : ''; n = 1; }
-    arrived.push({ tn: String(x.trackingNumber), type: RET_TYPES[t], customer: name(x), at: new Date(when(x)).toISOString(), desc: d, count: n });
+    arrived.push({ tn: String(x.trackingNumber), type: RET_TYPES[t], customer: name(x), at: new Date(backAt(x)).toISOString(), desc: d, count: n });
   });
 
   const coming = [];
@@ -111,11 +112,47 @@ function retBosta_() {
     const t = x.type && x.type.value;
     if (t !== 'Return to Origin' && t !== 'Customer Return Pickup') return;
     const sc = String(x.state && x.state.code), today = sc === '41';   // 41: المندوب طالع بيه ليك (اللي جاي بكود الـ OTP)
-    coming.push({ tn: String(x.trackingNumber), type: RET_TYPES[t], customer: name(x), state: today ? 'خارج ليك النهارده مع المندوب' : (BOSTA_STATE_AR[sc] || ''), desc: desc(x), count: cnt(x), today: today });
+    const g = retStage_(x);
+    coming.push({ tn: String(x.trackingNumber), type: RET_TYPES[t], customer: name(x), state: today ? 'خارج ليك النهارده مع المندوب' : g.label, desc: desc(x), count: cnt(x), today: today,
+      stage: g.stage, hub: g.hub, why: retWhy_(x), since: retSince_(x) });
   });
+  coming.sort((a, b) => a.stage - b.stage);
   const out = { arrived: arrived, coming: coming };
   try { cache.put('RET_BOSTA', JSON.stringify(out), 180); } catch (e) {}
   return out;
+}
+
+// المرتجع فين بالظبط عند بوسطة (الرقم الأصغر = أقرب لك)
+function retStage_(x) {
+  const s = x.state || {}, c = Number(s.code);
+  const hub = (s.receivedAtWarehouse && s.receivedAtWarehouse.warehouse && (s.receivedAtWarehouse.warehouse.nameAr || s.receivedAtWarehouse.warehouse.name)) || '';
+  if (c === 41) return { stage: 1, hub: hub, label: 'خارج ليك النهارده مع المندوب' };
+  if (c >= 40 && c <= 44) return { stage: 2, hub: hub, label: 'خارج ليك مع مندوب بوسطة' };
+  if (c === 24 || c === 25) return { stage: 3, hub: hub, label: 'وصل مخزن بوسطة' + (hub ? ' · ' + hub : '') };
+  if (c === 30) return { stage: 4, hub: hub, label: 'بيتنقل بين فروع بوسطة' + (hub ? ' · من ' + hub : '') };
+  if (c === 20) return { stage: 5, hub: hub, label: 'متجهز للرجوع عند بوسطة' };
+  if (c === 47) return { stage: 6, hub: hub, label: 'فيه مشكلة عند بوسطة' };
+  return { stage: 7, hub: hub, label: 'بوسطة لسه بتستلمه' };
+}
+
+// ليه رجع: آخر سبب إلغاء سجّله مندوب بوسطة
+function retWhy_(x) {
+  const ex = ((x.state && x.state.exception) || []).filter(e => /^Cancellation/i.test(e.reason || ''));
+  const r = ex.length ? String(ex[ex.length - 1].reason || '') : '';
+  if (!r) return '';
+  if (/refuse/i.test(r)) return 'العميل رفض الاستلام';
+  if (/product/i.test(r)) return 'مشكلة في المنتج';
+  if (/address|location/i.test(r)) return 'مشكلة في العنوان';
+  if (/phone|answer|reach/i.test(r)) return 'العميل مش بيرد';
+  if (/business|shipper/i.test(r)) return 'إلغاء من عندك';
+  return r.replace(/^Cancellation\s*-\s*/i, '').slice(0, 60);
+}
+
+// اتحوّل مرتجع من إمتى
+function retSince_(x) {
+  const s = x.state || {}, t = (s.canceled && s.canceled.time) || x.createdAt;
+  const d = new Date(t);
+  return isNaN(d.getTime()) ? '' : d.toISOString();
 }
 
 // مرتجعات المناديب الخاصين (Couriers.gs) — لو الملف مش موجود بترجع فاضية
