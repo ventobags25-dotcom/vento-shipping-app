@@ -1028,8 +1028,8 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       <h2>مرتجعات النهارده <span class="rbadge num">${fmt(a.length)}</span></h2>
       ${R.otp && R.otp.code && a.some(r => r.today) ? `<p class="sub" style="margin:2px 0">🔑 كود المندوب: <b class="num" style="font-size:16px">${esc(R.otp.code)}</b></p>` : ''}
       <p class="sub">${a.length ? 'أول ما المندوب يسلّمك: دوس على المرتجع، علّم القطع اللي وصلت سليمة، ودوس «استلمت» عشان تدخل المخزن' : 'مفيش مرتجعات النهارده'}</p>
-      ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small>${retLines(r)}</div><div class="end">${r.today ? '<span class="pill lost">جاي النهارده</span>' : '<span class="pill open">وصل النهارده</span>'}</div></li>`).join('')}</ul>` : ''}
-      ${c.length ? `<details><summary>لسه في الطريق (${fmt(c.length)}) · <span class="num">${fmt(retPieces(c).n)}</span> قطعة</summary><ul class="list">${c.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.state, r.customer].filter(Boolean).join(' · '))}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : ''}
+      ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}"><div class="who"><b>${retIsCur(r) ? '🛵' : '🚚'} ${retTn(r)} · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small>${retLines(r)}</div><div class="end">${r.today ? '<span class="pill lost">جاي النهارده</span>' : '<span class="pill open">وصل النهارده</span>'}</div></li>`).join('')}</ul>` : ''}
+      ${retSplit(c).map(([lbl, q]) => q.length ? `<details><summary>${lbl} · لسه في الطريق (${fmt(q.length)}) · <span class="num">${fmt(retPieces(q).n)}</span> قطعة</summary><ul class="list">${q.map(r => `<li style="cursor:default"><div class="who"><b>${retTn(r)} · ${esc(r.type)}</b><small style="white-space:normal">${esc([r.state, r.customer].filter(Boolean).join(' · '))}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : '').join('')}
       ${rc.length ? `<details><summary>اتسجلت قريب</summary><ul class="list">${rc.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.status)}</b><small style="white-space:normal">${esc([r.by, r.inn ? 'دخل: ' + r.inn : '', r.out ? 'ما دخلش: ' + r.out : '', r.note].filter(Boolean).join(' · '))}</small></div><div class="end"><small>${when(r.at)}</small></div></li>`).join('')}</ul></details>` : ''}
     </div>`;
   }
@@ -1039,6 +1039,10 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if (!l.length) return r.desc ? `<small style="white-space:normal">${esc(r.desc)}</small>` : '';
     return `<span class="rchips">${l.map(x => x.v ? `<span class="rchip num" dir="ltr">${esc(x.v)}</span>` : `<span class="rchip bad" title="${esc(x.why || '')}">${esc(x.text.slice(0, 40))}</span>`).join('')}</span>`;
   }
+  // بوسطة لوحدها والمناديب لوحدهم (مرتجع المندوب رقمه بيبدأ بـ CUR)
+  function retIsCur(r){ return /^CUR/.test(String(r.tn)); }
+  function retTn(r){ return retIsCur(r) ? `مندوب · كود <span class="num">${esc(String(r.tn).slice(3))}</span>` : `<span class="num">${esc(r.tn)}</span>`; }
+  function retSplit(list){ return [['🚚 بوسطة', list.filter(r => !retIsCur(r))], ['🛵 المناديب', list.filter(retIsCur)]]; }
   function retPieces(list){
     const m = new Map(); let n = 0, unk = 0;
     list.forEach(r => (r.lines || []).forEach(x => { n++; if (x.v) m.set(x.v, (m.get(x.v) || 0) + 1); else unk++; }));
