@@ -112,6 +112,9 @@ select,textarea,input[type=text],input[type=search],input[type=url],input[type=n
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
 .pill.ok{background:var(--good-bg);color:var(--good)}.pill.bad{background:var(--crit-bg);color:var(--critical)}
 .pill.open{background:var(--info-bg);color:var(--s1)}.pill.lost{background:var(--warn-bg);color:#a86f00}
+.src{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;padding:2px 9px;border-radius:7px;margin-inline-end:6px;vertical-align:middle;color:#fff}
+.src.b{background:#e30613}.src.c{background:#7c4dff}
+li.srcb{box-shadow:inset -4px 0 0 #e30613}li.srcc{box-shadow:inset -4px 0 0 #7c4dff}
 
 /* order list */
 .list{list-style:none;margin:0;padding:0}
@@ -1028,8 +1031,8 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       <h2>مرتجعات النهارده <span class="rbadge num">${fmt(a.length)}</span></h2>
       ${R.otp && R.otp.code && a.some(r => r.today) ? `<p class="sub" style="margin:2px 0">🔑 كود المندوب: <b class="num" style="font-size:16px">${esc(R.otp.code)}</b></p>` : ''}
       <p class="sub">${a.length ? 'أول ما المندوب يسلّمك: دوس على المرتجع، علّم القطع اللي وصلت سليمة، ودوس «استلمت» عشان تدخل المخزن' : 'مفيش مرتجعات النهارده'}</p>
-      ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}"><div class="who"><b>${retIsCur(r) ? '🛵' : '🚚'} ${retTn(r)} · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small>${retLines(r)}</div><div class="end">${r.today ? '<span class="pill lost">جاي النهارده</span>' : '<span class="pill open">وصل النهارده</span>'}</div></li>`).join('')}</ul>` : ''}
-      ${retSplit(c).map(([lbl, q]) => q.length ? `<details><summary>${lbl} · لسه في الطريق (${fmt(q.length)}) · <span class="num">${fmt(retPieces(q).n)}</span> قطعة</summary><ul class="list">${q.map(r => `<li style="cursor:default"><div class="who"><b>${retTn(r)} · ${esc(r.type)}</b><small style="white-space:normal">${retIsCur(r) ? esc([r.state, r.customer].filter(Boolean).join(' · ')) : `📍 <b>${esc(r.state || '')}</b>${r.customer ? ' · ' + esc(r.customer) : ''}${r.why ? '<br>السبب: ' + esc(r.why) : ''}${r.since ? ' · مرتجع من ' + esc(new Date(r.since).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })) : ''}`}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : '').join('')}
+      ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}" class="${retIsCur(r) ? 'srcc' : 'srcb'}"><div class="who"><b>${retSrc(r)}${retTn(r)} · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small>${retLines(r)}</div><div class="end">${r.today ? '<span class="pill lost">جاي النهارده</span>' : '<span class="pill open">وصل النهارده</span>'}</div></li>`).join('')}</ul>` : ''}
+      ${retSplit(c).map(([lbl, q]) => q.length ? `<details><summary>${lbl} · لسه في الطريق (${fmt(q.length)}) · <span class="num">${fmt(retPieces(q).n)}</span> قطعة</summary><ul class="list">${q.map(r => `<li style="cursor:default" class="${retIsCur(r) ? 'srcc' : 'srcb'}"><div class="who"><b>${retSrc(r)}${retTn(r)} · ${esc(r.type)}</b><small style="white-space:normal">${retIsCur(r) ? esc([r.state, r.customer].filter(Boolean).join(' · ')) : `📍 <b>${esc(r.state || '')}</b>${r.customer ? ' · ' + esc(r.customer) : ''}${r.why ? '<br>السبب: ' + esc(r.why) : ''}${r.since ? ' · مرتجع من ' + esc(new Date(r.since).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })) : ''}`}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : '').join('')}
       ${rc.length ? `<details><summary>اتسجلت قريب</summary><ul class="list">${rc.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.status)}</b><small style="white-space:normal">${esc([r.by, r.inn ? 'دخل: ' + r.inn : '', r.out ? 'ما دخلش: ' + r.out : '', r.note].filter(Boolean).join(' · '))}</small></div><div class="end"><small>${when(r.at)}</small></div></li>`).join('')}</ul></details>` : ''}
     </div>`;
   }
@@ -1042,6 +1045,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   // بوسطة لوحدها والمناديب لوحدهم (مرتجع المندوب رقمه بيبدأ بـ CUR)
   function retIsCur(r){ return /^CUR/.test(String(r.tn)); }
   function retTn(r){ return retIsCur(r) ? `مندوب · كود <span class="num">${esc(String(r.tn).slice(3))}</span>` : `<span class="num">${esc(r.tn)}</span>`; }
+  function retSrc(r){ return retIsCur(r) ? '<span class="src c">🛵 مندوب</span>' : '<span class="src b">🚚 بوسطة</span>'; }
   function retSplit(list){ return [['🚚 بوسطة', list.filter(r => !retIsCur(r))], ['🛵 المناديب', list.filter(retIsCur)]]; }
   function retPieces(list){
     const m = new Map(); let n = 0, unk = 0;
