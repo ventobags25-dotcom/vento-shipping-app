@@ -3,7 +3,7 @@ const CACHE = 'vento-ship-v18';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -26,19 +26,15 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // ملفات التطبيق: من النت الأول (عشان التحديثات توصل)، بس لو النت بطيء أكتر من ثانيتين ونص نفتح من الكاش على طول
-  if (url.origin === location.origin) {
-    // no-store: نتخطى كاش المتصفح (جيت هاب بيخزن الملفات ١٠ دقايق) عشان التحديث يوصل على طول
-    const net = fetch(e.request, { cache: 'no-store' }).then(r => {
-      if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
-      return r;
-    });
-    const cached = () => caches.match(e.request).then(r => r || caches.match('./index.html'));
-    e.respondWith(new Promise(resolve => {
-      let done = false;
-      const t = setTimeout(() => cached().then(r => { if (!done && r) { done = true; resolve(r); } }), 2500);
-      net.then(r => { if (!done) { done = true; clearTimeout(t); resolve(r); } })
-        .catch(() => cached().then(r => { if (!done) { done = true; clearTimeout(t); resolve(r || Response.error()); } }));
+  // ملفات التطبيق: تفتح على طول من الموبايل، والنسخة الجديدة بتتجاب في الخلفية للمرة الجاية
+  // (ولما ننشر تحديث، الـ service worker الجديد بيخلي الصفحة تعمل ريفريش لوحدها)
+  if (url.origin === location.origin && !url.pathname.includes('/stock/')) {
+    e.respondWith(caches.open(CACHE).then(async c => {
+      const key = e.request;
+      const hit = await c.match(key, { ignoreSearch: e.request.mode === 'navigate' });
+      const net = fetch(e.request, { cache: 'no-store' }).then(r => { if (r.ok) c.put(key, r.clone()); return r; });
+      if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+      return net.catch(() => Response.error());
     }));
   }
 });

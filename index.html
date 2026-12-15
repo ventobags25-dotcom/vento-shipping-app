@@ -959,7 +959,11 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   // التحديث التلقائي: أول ما نسخة جديدة توصل الصفحة تعمل ريفريش لوحدها، وبنشيك على تحديث كل ما التطبيق يتفتح
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+    let shownAt = Date.now(), pending = false;
+    const go = () => { if (!reloaded) { reloaded = true; location.reload(); } };
+    // نعمل ريفريش بس لو التطبيق لسه فاتح (أول ١٥ ثانية) عشان مانقطعش شغل، وإلا أول ما يرجع يتفتح
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadSW) return; if (Date.now() - shownAt < 15000) go(); else pending = true; });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { shownAt = Date.now(); if (pending) go(); } });
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       const chk = () => reg.update().catch(() => {});
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') chk(); });
