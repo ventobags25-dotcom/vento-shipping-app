@@ -1,5 +1,5 @@
 // Service worker: يخلي التطبيق يفتح بسرعة وحتى من غير نت (البيانات نفسها بتتحفظ في التطبيق)
-const CACHE = 'vento-ship-v17';
+const CACHE = 'vento-ship-v18';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -28,7 +28,8 @@ self.addEventListener('fetch', e => {
 
   // ملفات التطبيق: من النت الأول (عشان التحديثات توصل)، بس لو النت بطيء أكتر من ثانيتين ونص نفتح من الكاش على طول
   if (url.origin === location.origin) {
-    const net = fetch(e.request).then(r => {
+    // no-store: نتخطى كاش المتصفح (جيت هاب بيخزن الملفات ١٠ دقايق) عشان التحديث يوصل على طول
+    const net = fetch(e.request, { cache: 'no-store' }).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return r;
     });
