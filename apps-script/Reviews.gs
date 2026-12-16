@@ -233,3 +233,133 @@ function rvSetup() {
   ScriptApp.newTrigger('rvRun').timeBased().everyDays(1).atHour(11).inTimezone(TZ).create();
   return 'تمام: التاب اتعمل والتايمر هيشتغل كل يوم الساعة ١١ الصبح';
 }
+
+// ======================================================================
+// كوبون شكر للي يكتب تقييم
+// كل ساعة بيقرا التقييمات الجديدة من Judge.me، وأي عميل كتب تقييم بعد تشغيل
+// الخاصية بيوصله إيميل شكر فيه كود الخصم (مرة واحدة لكل إيميل)، أياً كان التقييم.
+// الإعداد: REVIEW_COUPON_CODE في Settings، وبعدين شغّل rvCouponSetup مرة واحدة.
+// ======================================================================
+const RV_CTAB = 'كوبونات التقييم';
+const RV_CHEAD = ['الإيميل', 'العميل', 'المنتج', 'التقييم', 'تاريخ التقييم', 'الحالة', 'آخر تحديث'];
+const RV_RAPI = 'https://api.judge.me/api/v1/reviews';
+
+function rvCouponSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(RV_CTAB);
+  if (!sh) {
+    sh = ss.insertSheet(RV_CTAB);
+    sh.getRange(1, 1, 1, RV_CHEAD.length).setValues([RV_CHEAD]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.setRightToLeft(true);
+  }
+  return sh;
+}
+
+function rvReviews_(token, since) {
+  const out = [];
+  for (let page = 1; page <= 5; page++) {
+    const r = UrlFetchApp.fetch(RV_RAPI + '?shop_domain=' + RV_SHOP + '&per_page=100&page=' + page,
+      { headers: { 'X-Api-Token': token }, muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error('Judge.me رد بـ ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 150));
+    const list = (JSON.parse(r.getContentText()).reviews) || [];
+    list.forEach(v => out.push(v));
+    if (list.length < 100) break;
+    if (list.every(v => new Date(v.created_at) < since)) break;
+  }
+  return out;
+}
+
+function rvCouponHtml_(name, product, code, until) {
+  const G = '#B8975A';   // دهبي هادي
+  const hi = name ? 'Hi ' + name + ',' : 'Hi,';
+  return '<div dir="rtl" style="background:#f2f0ec;padding:28px 0;font-family:Tahoma,Arial,sans-serif">' +
+    '<div style="max-width:480px;margin:0 auto;background:#fff;text-align:center">' +
+    '<div style="background:#000;color:#fff;padding:30px 20px 24px">' +
+      '<div style="font-family:Georgia,serif;font-size:32px;letter-spacing:10px;padding-left:10px">VÉNTO</div>' +
+      '<div style="width:40px;height:1px;background:' + G + ';margin:14px auto 10px"></div>' +
+      '<div dir="ltr" style="font-size:10px;letter-spacing:4px;color:' + G + '">LUXURY BAGS · EGYPT</div>' +
+    '</div>' +
+    '<div style="padding:40px 32px 32px;color:#1a1a1a;font-size:15px;line-height:2">' +
+      '<div dir="ltr" style="font-size:11px;letter-spacing:5px;color:' + G + ';margin-bottom:14px">THANK YOU</div>' +
+      '<div dir="ltr" style="font-family:Georgia,serif;font-size:26px;margin-bottom:12px">' + hi + '</div>' +
+      'شكراً إنك كتبت رأيك' +
+      (product ? '<div dir="ltr" style="font-weight:bold;font-size:14px;margin:2px 0">' + product + '</div>' : '<br>') +
+      '<span style="color:#666">رأيك بيفرق معانا ومع كل اللي بيشتري بعدك.</span>' +
+      '<div style="width:100%;height:1px;background:#eee;margin:30px 0"></div>' +
+      '<div>هدية مننا: خصم <b>١٠٪</b> على أوردرك الجاي</div>' +
+      '<div style="margin:18px auto 6px;display:inline-block;border:1px solid ' + G + ';padding:6px">' +
+        '<div dir="ltr" style="background:#000;color:#fff;font-family:Georgia,serif;font-size:24px;letter-spacing:6px;padding:14px 34px">' + code + '</div>' +
+      '</div>' +
+      '<div style="font-size:12px;color:#999">اكتب الكود في صفحة الدفع' + (until ? ' • صالح لحد ' + until : '') + '</div>' +
+      '<a href="' + RV_STORE + '" dir="ltr" style="display:inline-block;margin-top:28px;background:#000;color:#fff;text-decoration:none;padding:15px 46px;font-size:12px;letter-spacing:4px">SHOP NOW</a>' +
+    '</div>' +
+    '<div style="border-top:1px solid #eee;color:#999;font-size:11px;padding:18px;line-height:1.8">ضمان ٦٠ يوم • الدفع عند الاستلام • المعاينة قبل الدفع<br>' +
+      '<a href="' + RV_STORE + '" style="color:' + G + ';text-decoration:none;letter-spacing:2px">ventostore.net</a></div>' +
+    '</div></div>';
+}
+
+function rvCoupons() { try { return rvCoupons_(); } catch (e) { log_('reviews', '', 'كوبونات: ' + String(e.message || e)); } }
+
+function rvCoupons_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { busy: true };
+  try {
+    const token = rvToken_(), code = String(getSetting_('REVIEW_COUPON_CODE') || '').trim();
+    const sinceV = getSetting_('REVIEW_COUPON_SINCE');
+    if (!token || !code || !sinceV) return { error: 'ناقص JUDGEME_TOKEN أو REVIEW_COUPON_CODE أو REVIEW_COUPON_SINCE' };
+    const since = new Date(sinceV);
+    const untilV = getSetting_('REVIEW_COUPON_UNTIL');
+    const until = untilV ? new Date(untilV) : null;
+    if (until && new Date() > until) return { stopped: 'الكود خلص' };
+    const untilTxt = until ? Utilities.formatDate(until, TZ, 'd/M/yyyy') : '';
+    const sh = rvCouponSheet_(), done = {};
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues()
+      .forEach(r => { if (r[0]) done[String(r[0]).trim().toLowerCase()] = 1; });
+    const stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+    const rows = [];
+    rvReviews_(token, since)
+      .filter(v => !v.imported && new Date(v.created_at) >= since)
+      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+      .forEach(v => {
+        const rv = v.reviewer || {}, email = rvFixEmail_(rv.email);
+        if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,6}$/i.test(email) || done[email]) return;
+        done[email] = 1;
+        const name = String(rv.name || '').trim().split(/\s+/)[0] || '';
+        const when = Utilities.formatDate(new Date(v.created_at), TZ, 'yyyy-MM-dd HH:mm');
+        let status = 'اتبعتله الكود ✅';
+        try {
+          GmailApp.sendEmail(email, 'شكراً على رأيك 🎁 خصم ١٠٪ ليك من VÉNTO',
+            'شكراً إنك كتبت رأيك. ده كود خصم ١٠٪ على أوردرك الجاي: ' + code + '\n' + RV_STORE,
+            { name: 'VÉNTO', htmlBody: rvCouponHtml_(name, v.product_title, code, untilTxt) });
+        } catch (e) { status = 'خطأ في الإرسال: ' + String(e.message || e).slice(0, 120); }
+        rows.push([email, rv.name || '', v.product_title || '', v.rating || '', when, status, stamp]);
+      });
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, RV_CHEAD.length).setValues(rows);
+    return { ok: true, sent: rows.length };
+  } finally { lock.releaseLock(); }
+}
+
+// تجربة: يبعتلك انت الإيميل عشان تشوف شكله
+function rvCouponTest() {
+  const me = Session.getEffectiveUser().getEmail();
+  const code = String(getSetting_('REVIEW_COUPON_CODE') || 'VENTO10').trim();
+  const u = getSetting_('REVIEW_COUPON_UNTIL'), ut = u ? Utilities.formatDate(new Date(u), TZ, 'd/M/yyyy') : '';
+  GmailApp.sendEmail(me, 'شكراً على رأيك 🎁 خصم ١٠٪ ليك من VÉNTO', 'كود الخصم: ' + code,
+    { name: 'VÉNTO', htmlBody: rvCouponHtml_('Sara', 'Himawari Backpack', code, ut) });
+  return 'اتبعت على ' + me;
+}
+
+function rvCouponSetup() {
+  rvCouponSheet_();
+  const st = SpreadsheetApp.getActive().getSheetByName(CTRL_SETTINGS);
+  if (st && getSetting_('REVIEW_COUPON_SINCE') === null)
+    st.appendRow(['REVIEW_COUPON_SINCE', Utilities.formatDate(new Date(), 'UTC', "yyyy-MM-dd'T'HH:mm:ss'Z'"), 'الكوبون بيتبعت للتقييمات اللي بعد الميعاد ده بس']);
+  if (st && getSetting_('REVIEW_COUPON_CODE') === null)
+    st.appendRow(['REVIEW_COUPON_CODE', 'VENTO10', 'كود الخصم اللي بيتبعت للي يكتب تقييم']);
+  if (st && getSetting_('REVIEW_COUPON_UNTIL') === null)
+    st.appendRow(['REVIEW_COUPON_UNTIL', '2027-01-16T23:59:00+02:00', 'آخر ميعاد للكود، بعده الإيميلات بتقف (غيّره لو مدّيت الكود في شوبيفاي)']);
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'rvCoupons').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('rvCoupons').timeBased().everyHours(1).create();
+  return 'تمام: الكوبونات هتتبعت كل ساعة';
+}
