@@ -270,33 +270,41 @@ function rvReviews_(token, since) {
   return out;
 }
 
+// الإيميل مبني بجداول وألوان ثابتة، ومقفول على الوضع الفاتح عشان الآيفون والجيميل
+// في الوضع الليلي مايقلبوش الألوان ويخفوا اللوجو والكود والزرار
 function rvCouponHtml_(name, product, code, until) {
-  const G = '#B8975A';   // دهبي هادي
+  const G = '#B8975A', K = '#111111';
   const hi = name ? 'Hi ' + name + ',' : 'Hi,';
-  return '<div dir="rtl" style="background:#f2f0ec;padding:28px 0;font-family:Tahoma,Arial,sans-serif">' +
-    '<div style="max-width:480px;margin:0 auto;background:#fff;text-align:center">' +
-    '<div style="background:#000;color:#fff;padding:30px 20px 24px">' +
-      '<div style="font-family:Georgia,serif;font-size:32px;letter-spacing:10px;padding-left:10px">VÉNTO</div>' +
-      '<div style="width:40px;height:1px;background:' + G + ';margin:14px auto 10px"></div>' +
-      '<div dir="ltr" style="font-size:10px;letter-spacing:4px;color:' + G + '">LUXURY BAGS · EGYPT</div>' +
-    '</div>' +
-    '<div style="padding:40px 32px 32px;color:#1a1a1a;font-size:15px;line-height:2">' +
-      '<div dir="ltr" style="font-size:11px;letter-spacing:5px;color:' + G + ';margin-bottom:14px">THANK YOU</div>' +
-      '<div dir="ltr" style="font-family:Georgia,serif;font-size:26px;margin-bottom:12px">' + hi + '</div>' +
-      'شكراً إنك كتبت رأيك' +
-      (product ? '<div dir="ltr" style="font-weight:bold;font-size:14px;margin:2px 0">' + product + '</div>' : '<br>') +
-      '<span style="color:#666">رأيك بيفرق معانا ومع كل اللي بيشتري بعدك.</span>' +
-      '<div style="width:100%;height:1px;background:#eee;margin:30px 0"></div>' +
-      '<div>هدية مننا: خصم <b>١٠٪</b> على أوردرك الجاي</div>' +
-      '<div style="margin:18px auto 6px;display:inline-block;border:1px solid ' + G + ';padding:6px">' +
-        '<div dir="ltr" style="background:#000;color:#fff;font-family:Georgia,serif;font-size:24px;letter-spacing:6px;padding:14px 34px">' + code + '</div>' +
-      '</div>' +
-      '<div style="font-size:12px;color:#999">اكتب الكود في صفحة الدفع' + (until ? ' • صالح لحد ' + until : '') + '</div>' +
-      '<a href="' + RV_STORE + '" dir="ltr" style="display:inline-block;margin-top:28px;background:#000;color:#fff;text-decoration:none;padding:15px 46px;font-size:12px;letter-spacing:4px">SHOP NOW</a>' +
-    '</div>' +
-    '<div style="border-top:1px solid #eee;color:#999;font-size:11px;padding:18px;line-height:1.8">ضمان ٦٠ يوم • الدفع عند الاستلام • المعاينة قبل الدفع<br>' +
-      '<a href="' + RV_STORE + '" style="color:' + G + ';text-decoration:none;letter-spacing:2px">ventostore.net</a></div>' +
-    '</div></div>';
+  const td = (bg, st, html) => '<tr><td align="center" bgcolor="' + bg + '" style="background:' + bg + ';' + st + '">' + html + '</td></tr>';
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+    '<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">' +
+    '<style>:root{color-scheme:light only;supported-color-schemes:light only}' +
+    '[data-ogsc] .dk,[data-ogsb] .dk{background:' + K + ' !important;color:#ffffff !important}</style></head>' +
+    '<body style="margin:0;padding:0;background:#f2f0ec" bgcolor="#f2f0ec">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f2f0ec" style="background:#f2f0ec"><tr><td align="center" style="padding:28px 0">' +
+    '<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="width:100%;max-width:480px;font-family:Tahoma,Arial,sans-serif">' +
+      td(K, 'padding:30px 20px 24px', '<div class="dk" style="font-family:Georgia,serif;font-size:32px;letter-spacing:10px;color:#ffffff">VÉNTO</div>' +
+        '<div style="width:40px;height:1px;background:' + G + ';margin:14px auto 10px;font-size:0;line-height:0">&nbsp;</div>' +
+        '<div dir="ltr" style="font-size:10px;letter-spacing:4px;color:' + G + '">LUXURY BAGS · EGYPT</div>') +
+      td('#ffffff', 'padding:40px 28px 34px;color:#1a1a1a;font-size:15px;line-height:2;direction:rtl',
+        '<div dir="ltr" style="font-size:11px;letter-spacing:5px;color:' + G + ';margin-bottom:14px">THANK YOU</div>' +
+        '<div dir="ltr" style="font-family:Georgia,serif;font-size:26px;margin-bottom:12px;color:#1a1a1a">' + hi + '</div>' +
+        'شكراً إنك كتبت رأيك' +
+        (product ? '<div dir="ltr" style="font-weight:bold;font-size:14px;margin:2px 0">' + product + '</div>' : '<br>') +
+        '<span style="color:#666666">رأيك بيفرق معانا ومع كل اللي بيشتري بعدك.</span>' +
+        '<div style="height:1px;background:#eeeeee;margin:30px 0;font-size:0;line-height:0">&nbsp;</div>' +
+        '<div>هدية مننا: خصم <b>١٠٪</b> على أوردرك الجاي</div>' +
+        '<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:18px auto 6px;border:1px solid ' + G + '"><tr><td style="padding:6px">' +
+          '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td class="dk" bgcolor="' + K + '" dir="ltr" style="background:' + K + ';color:#ffffff;font-family:Georgia,serif;font-size:24px;letter-spacing:6px;padding:14px 34px">' + code + '</td></tr></table>' +
+        '</td></tr></table>' +
+        '<div style="font-size:12px;color:#999999">اكتب الكود في صفحة الدفع' + (until ? ' • صالح لحد ' + until : '') + '</div>' +
+        '<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin-top:28px"><tr><td class="dk" bgcolor="' + K + '" style="background:' + K + '">' +
+          '<a href="' + RV_STORE + '" dir="ltr" style="display:inline-block;color:#ffffff;text-decoration:none;padding:15px 46px;font-size:12px;letter-spacing:4px">SHOP NOW</a>' +
+        '</td></tr></table>') +
+      td('#ffffff', 'border-top:1px solid #eeeeee;color:#999999;font-size:11px;padding:18px;line-height:1.8',
+        'ضمان ٦٠ يوم • الدفع عند الاستلام • المعاينة قبل الدفع<br>' +
+        '<a href="' + RV_STORE + '" style="color:' + G + ';text-decoration:none;letter-spacing:2px">ventostore.net</a>') +
+    '</table></td></tr></table></body></html>';
 }
 
 function rvCoupons() { try { return rvCoupons_(); } catch (e) { log_('reviews', '', 'كوبونات: ' + String(e.message || e)); } }
@@ -329,7 +337,7 @@ function rvCoupons_() {
         const when = Utilities.formatDate(new Date(v.created_at), TZ, 'yyyy-MM-dd HH:mm');
         let status = 'اتبعتله الكود ✅';
         try {
-          GmailApp.sendEmail(email, 'شكراً على رأيك 🎁 خصم ١٠٪ ليك من VÉNTO',
+          GmailApp.sendEmail(email, 'شكراً على رأيك، خصم ١٠٪ ليك من VÉNTO',
             'شكراً إنك كتبت رأيك. ده كود خصم ١٠٪ على أوردرك الجاي: ' + code + '\n' + RV_STORE,
             { name: 'VÉNTO', htmlBody: rvCouponHtml_(name, v.product_title, code, untilTxt) });
         } catch (e) { status = 'خطأ في الإرسال: ' + String(e.message || e).slice(0, 120); }
@@ -345,7 +353,7 @@ function rvCouponTest() {
   const me = Session.getEffectiveUser().getEmail();
   const code = String(getSetting_('REVIEW_COUPON_CODE') || 'VENTO10').trim();
   const u = getSetting_('REVIEW_COUPON_UNTIL'), ut = u ? Utilities.formatDate(new Date(u), TZ, 'd/M/yyyy') : '';
-  GmailApp.sendEmail(me, 'شكراً على رأيك 🎁 خصم ١٠٪ ليك من VÉNTO', 'كود الخصم: ' + code,
+  GmailApp.sendEmail(me, 'شكراً على رأيك، خصم ١٠٪ ليك من VÉNTO', 'كود الخصم: ' + code,
     { name: 'VÉNTO', htmlBody: rvCouponHtml_('Sara', 'Himawari Backpack', code, ut) });
   return 'اتبعت على ' + me;
 }
