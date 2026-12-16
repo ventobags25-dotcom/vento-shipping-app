@@ -271,19 +271,31 @@ function rvReviews_(token, since) {
 }
 
 function rvCouponHtml_(name, product, code) {
-  const hi = name ? 'أهلاً ' + name + ' 👋' : 'أهلاً 👋';
-  return '<div dir="rtl" style="background:#f4f4f4;padding:24px 0;font-family:Tahoma,Arial,sans-serif">' +
-    '<div style="max-width:480px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;text-align:center">' +
-    '<div style="background:#000;color:#fff;padding:22px;font-size:30px;letter-spacing:6px;font-family:Georgia,serif">VÉNTO</div>' +
-    '<div style="padding:28px 24px;color:#222;font-size:16px;line-height:1.9">' +
-    '<div style="font-size:22px;font-weight:bold;margin-bottom:6px">' + hi + '</div>' +
-    'شكراً إنك كتبت رأيك ❤️' + (product ? '<div dir="ltr" style="font-weight:bold;margin:4px 0">' + product + '</div>' : '<br>') + 'رأيك بيفرق معانا ومع كل اللي بيشتري بعدك.' +
-    '<div style="margin:24px 0 8px">وده خصم <b>١٠٪</b> على أوردرك الجاي هدية مننا:</div>' +
-    '<div style="display:inline-block;border:2px dashed #000;border-radius:10px;padding:12px 28px;font-size:26px;font-weight:bold;letter-spacing:3px;direction:ltr">' + code + '</div>' +
-    '<div style="font-size:13px;color:#777;margin-top:8px">اكتب الكود في صفحة الدفع</div>' +
-    '<a href="' + RV_STORE + '" style="display:inline-block;margin-top:24px;background:#000;color:#fff;text-decoration:none;padding:14px 36px;border-radius:30px;font-size:16px">تسوق دلوقتي</a>' +
+  const G = '#B8975A';   // دهبي هادي
+  const hi = name ? 'Hi ' + name + ',' : 'Hi,';
+  return '<div dir="rtl" style="background:#f2f0ec;padding:28px 0;font-family:Tahoma,Arial,sans-serif">' +
+    '<div style="max-width:480px;margin:0 auto;background:#fff;text-align:center">' +
+    '<div style="background:#000;color:#fff;padding:30px 20px 24px">' +
+      '<div style="font-family:Georgia,serif;font-size:32px;letter-spacing:10px;padding-left:10px">VÉNTO</div>' +
+      '<div style="width:40px;height:1px;background:' + G + ';margin:14px auto 10px"></div>' +
+      '<div dir="ltr" style="font-size:10px;letter-spacing:4px;color:' + G + '">LUXURY BAGS · EGYPT</div>' +
     '</div>' +
-    '<div style="background:#fafafa;color:#999;font-size:12px;padding:14px">ضمان ٦٠ يوم • الدفع عند الاستلام • المعاينة قبل الدفع</div>' +
+    '<div style="padding:40px 32px 32px;color:#1a1a1a;font-size:15px;line-height:2">' +
+      '<div dir="ltr" style="font-size:11px;letter-spacing:5px;color:' + G + ';margin-bottom:14px">THANK YOU</div>' +
+      '<div dir="ltr" style="font-family:Georgia,serif;font-size:26px;margin-bottom:12px">' + hi + '</div>' +
+      'شكراً إنك كتبت رأيك' +
+      (product ? '<div dir="ltr" style="font-weight:bold;font-size:14px;margin:2px 0">' + product + '</div>' : '<br>') +
+      '<span style="color:#666">رأيك بيفرق معانا ومع كل اللي بيشتري بعدك.</span>' +
+      '<div style="width:100%;height:1px;background:#eee;margin:30px 0"></div>' +
+      '<div>هدية مننا: خصم <b>١٠٪</b> على أوردرك الجاي</div>' +
+      '<div style="margin:18px auto 6px;display:inline-block;border:1px solid ' + G + ';padding:6px">' +
+        '<div dir="ltr" style="background:#000;color:#fff;font-family:Georgia,serif;font-size:24px;letter-spacing:6px;padding:14px 34px">' + code + '</div>' +
+      '</div>' +
+      '<div style="font-size:12px;color:#999">اكتب الكود في صفحة الدفع</div>' +
+      '<a href="' + RV_STORE + '" dir="ltr" style="display:inline-block;margin-top:28px;background:#000;color:#fff;text-decoration:none;padding:15px 46px;font-size:12px;letter-spacing:4px">SHOP NOW</a>' +
+    '</div>' +
+    '<div style="border-top:1px solid #eee;color:#999;font-size:11px;padding:18px;line-height:1.8">ضمان ٦٠ يوم • الدفع عند الاستلام • المعاينة قبل الدفع<br>' +
+      '<a href="' + RV_STORE + '" style="color:' + G + ';text-decoration:none;letter-spacing:2px">ventostore.net</a></div>' +
     '</div></div>';
 }
 
