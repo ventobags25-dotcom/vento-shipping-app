@@ -150,7 +150,8 @@ function curMatch_(files, recs) {
   files.forEach(o => {
     const c = o.cols;
     o.data.forEach((row, r) => {
-      [phone_(row[c.phone - 1]), c.phone2 ? phone_(row[c.phone2 - 1]) : ''].filter(Boolean).forEach(p => { (idx[p] = idx[p] || []).push({ o: o, r: r }); });
+      // نفس الرقم في الموبايل والموبايل التاني: الصف يتحسب مرة واحدة بس (كان بيبان كأنه أوردرين)
+      [...new Set([phone_(row[c.phone - 1]), c.phone2 ? phone_(row[c.phone2 - 1]) : ''].filter(Boolean))].forEach(p => { (idx[p] = idx[p] || []).push({ o: o, r: r }); });
     });
   });
   const used = new Set(), review = [];
