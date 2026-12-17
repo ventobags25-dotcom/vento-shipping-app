@@ -203,9 +203,11 @@ function alertsData_(key) {
   }
   const r = u.role;
   let cur = null;
-  try { const cs = typeof curStateGet_ === 'function' ? curStateGet_() : null; if (cs) cur = { late: cs.late || [], refused: cs.refused || [], days: Number(getSetting_('COURIER_LATE_DAYS')) || 2 }; } catch (e) {}
+  try { const cs = typeof curStateGet_ === 'function' ? curStateGet_() : null; if (cs) cur = { late: cs.late || [], refused: cs.refused || [], review: cs.review || [], days: Number(getSetting_('COURIER_LATE_DAYS')) || 2 }; } catch (e) {}
   return {
     cur: ['admin', 'cs'].indexOf(r) !== -1 && cur ? { late: resFilter_('curlate', cur.late, x => x.code), refused: resFilter_('curref', cur.refused, x => x.code), days: cur.days } : null,
+    // طرود المناديب اللي السيستم ماقدرش يربطها بأوردر: للمدير وخدمة العملاء والمخزن (من غير فلوس)
+    curReview: ['admin', 'cs', 'wh'].indexOf(r) !== -1 && cur ? cur.review.map(x => ({ code: x.code, name: x.name, phone: x.phone, area: x.area || x.gov, cur: x.cur, st: x.st, acc: x.acc, why: x.why })) : [],
     at: all.at, days: all.days,
     stock: ['admin', 'wh', 'cs'].indexOf(r) !== -1 ? all.stock : [],
     lost: ['admin', 'cs'].indexOf(r) !== -1 ? resFilter_('lost', all.lost, x => x.tn) : [],

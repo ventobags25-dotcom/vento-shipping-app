@@ -1428,6 +1428,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       (d.ret.length ? box('', d.ret.length, 'مرتجع متأخر', `بقاله أكتر من ${d.days} أيام ولسه ما رجعش المخزن`, 'ret') : '') +
       (d.cur && d.cur.late.length ? box('', d.cur.late.length, 'طرد متأخر عند المناديب', `بقاله أكتر من ${d.cur.days} يوم ولسه ما اتسلمش · كلم العميل`, 'curlate') : '') +
       (d.cur && d.cur.refused.length ? box('warn', d.cur.refused.length, 'طرد اترفض عند المناديب', 'آخر ٣ أيام · تابع مع العميل', 'curref') : '') +
+      (d.curReview && d.curReview.length ? box('warn', d.curReview.length, 'طرد مناديب محتاج مراجعة', 'السيستم ماقدرش يربطه بأوردر · صلّح الرقم وهيتربط لوحده', 'curreview') : '') +
       (d.stock.length ? box('warn', d.stock.length, 'لون محتاج متابعة في المخزن', `${fmt(zero)} خلص · ${fmt(low)} قرب يخلص`, 'stock') : '');
   }
   $('#alerts2').addEventListener('click', e => { const b = e.target.closest('[data-al]'); if (b) openAlert(b.dataset.al); });
@@ -1441,6 +1442,10 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     const parcel = (r, extra) => `<li style="cursor:default"><div class="who"><b>${esc(r.name)}${r.code ? ' · <span class="num">#' + esc(r.code) + '</span>' : ''}</b><small style="white-space:normal">${esc([r.area || r.gov, r.cur, r.st].filter(Boolean).join(' · '))}</small>${r.reason || r.note ? `<small style="white-space:normal">${esc(r.reason || r.note)}</small>` : ''}</div><div class="end">${extra}${r.phone ? `<a class="bcopy" href="tel:${esc(r.phone)}">اتصال</a>` : ''}<button class="bcopy res" data-res="${k}" data-id="${esc(r.code)}">✓ اتقفلت</button></div></li>`;
     if (k === 'curlate') { title = 'طرود متأخرة عند المناديب'; sub = `بقالها أكتر من ${d.cur.days} يوم من ساعة ما المندوب استلمها`; body = d.cur.late.map(r => parcel(r, `<b class="pos num">${fmt(r.age)}</b><small>يوم</small>`)).join(''); }
     if (k === 'curref') { title = 'طرود اترفضت عند المناديب'; sub = 'آخر ٣ أيام · كلم العميل وشوف السبب'; body = d.cur.refused.map(r => parcel(r, r.kind === 'partial' ? '<span class="pill open">استلم جزء</span>' : '<span class="pill bad">رفض</span>')).join(''); }
+    if (k === 'curreview') {
+      title = 'طرود مناديب محتاجة مراجعة'; sub = 'صلّح رقم الموبايل في شيت الأوردرات أو شيت المناديب · بيخرج من هنا لوحده في خلال ١٠ دقايق';
+      body = d.curReview.map(r => `<li style="cursor:default"><div class="who"><b>${esc(r.name || 'من غير اسم')}${r.code ? ' · <span class="num">#' + esc(r.code) + '</span>' : ''}</b><small style="white-space:normal">${esc([r.phone, r.area, r.cur, r.st].filter(Boolean).join(' · '))}</small><small style="white-space:normal;color:#a86f00;font-weight:700">⚠️ ${esc(r.why || '')}</small></div><div class="end">${r.acc ? `<small class="num">${esc(r.acc)}</small>` : ''}${r.phone ? `<button class="bcopy" data-pcopy="${esc(r.phone)}">انسخ الرقم</button>` : ''}</div></li>`).join('');
+    }
     if (k === 'stock') {
       title = 'مخزون محتاج متابعة'; sub = 'الألوان اللي خلصت أو رصيدها تحت حد التنبيه';
       body = d.stock.map(i => `<li style="cursor:default"><div class="who"><b><span class="num" dir="ltr">${esc(i.code)}</span> · ${esc(i.color)}</b><small>${esc(i.name || '')}${i.brand ? ' · ' + esc(i.brand) : ''}</small></div><div class="end">${i.qty <= 0 ? '<span class="pill bad">خلص</span>' : `<b class="num" style="color:#a86f00">${fmt(i.qty)}</b><small>حد التنبيه <span class="num">${fmt(i.min)}</span></small>`}</div></li>`).join('');
@@ -1450,7 +1455,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); history.pushState({ sheet: 1 }, '');
   }
   // «✓ اتقفلت»: الدوسة الأولى بتسأل، التانية بتقفل (Resolve.gs)
-  $('#sheet').addEventListener('click', e => { const b = e.target.closest('[data-res]'); if (b) { e.stopPropagation(); resolveIt(b); } });
+  $('#sheet').addEventListener('click', e => { const p = e.target.closest('[data-pcopy]'); if (p) { e.stopPropagation(); copy(p.dataset.pcopy, 'اتنسخ الرقم ✓'); return; } const b = e.target.closest('[data-res]'); if (b) { e.stopPropagation(); resolveIt(b); } });
   async function resolveIt(b){
     const type = b.dataset.res, id = b.dataset.id;
     if (b.dataset.sure !== '1') {
@@ -1482,6 +1487,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     return { days: 7, stock: [{ code: '5043', name: 'AOLONG Printed Mini Crossbody Bag', color: '1#', qty: 0, min: 5, brand: 'AOLONG' }, { code: '2612', name: 'Backpack Kipling', color: 'Black', qty: 1, min: 5, brand: 'Kipling' }],
       lost: [{ tn: '7304400077', type: 'توصيل', customer: 'هبة مصطفى', gov: 'الشرقيه', state: 'ضايعة', cod: 2100 }],
       ret: [{ tn: '7302200011', type: 'مرتجع', customer: 'منى إبراهيم', gov: 'القاهره', state: 'في مخزن بوسطة', age: 9 }],
+      curReview: [{ code: '630', name: 'Mina tarek', phone: '01276621929', area: 'المعادى', cur: '', st: 'لسه', acc: '2026-12-17', why: 'مش لاقي الأوردر في تاب Orders بنفس الموبايل' }, { code: '466', name: 'Randa Beddah', phone: '', area: 'مدينة نصر', cur: 'مروان', st: 'تم التوريد', acc: '2026-11-16', why: 'مفيش رقم موبايل' }],
       cur: { days: 2, late: [{ code: '549', name: 'Maiada mohamed', phone: '01010143779', area: 'مدينة نصر', cur: 'هشام', st: 'جاري التسليم', age: 3 }],
         refused: [{ code: '542', name: 'غاده يسرى موسى', phone: '01000000000', area: 'المعادى', cur: 'ادم يوسف', st: 'مرتجع مع الراسل', kind: 'refused', reason: 'العميلة بتقول ان لون الشنطة مختلف' }] } };
   }
