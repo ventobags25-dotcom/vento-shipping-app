@@ -4,7 +4,7 @@
  * ملف جديد جنب Code.gs و Stock.gs و Auth.gs و Security.gs و Returns.gs و Alerts.gs و Money.gs.
  *
  * شركة المناديب عاملين شيت "طرود Vento" وإحنا عندنا صلاحية مشاهدة بس.
- * كل ٣٠ دقيقة السكربت بيقرا الشيت ده (من غير ما يعدّل فيه حاجة) وبيعمل:
+ * كل ١٠ دقايق السكربت بيقرا الشيت ده (من غير ما يعدّل فيه حاجة) وبيعمل:
  *   1) حالة التسليم في تاب Orders في شيت الشهر لوحدها (زي بوسطة):
  *        جاري التسليم / مع المندوب          → مع المندوب
  *        تم التوصيل / تم التسليم / تم التوريد → تم الاستلام
@@ -184,13 +184,51 @@ function curMatch_(files, recs) {
 }
 
 // ---------- المزامنة ----------
-function curSyncRun() { try { curSync_(); } catch (e) { log_('couriers', '', String(e.message || e)); } }
+// بيشتغل كل ١٠ دقايق: لو شيت المناديب ماتغيرش بيخلص في ثانية، ولو تحديث بوسطة وقع بسبب الزحمة بيجيبه على طول
+const CUR_EVERY_MIN = 10;      // كل كام دقيقة نشيك على شيت المناديب
+const CUR_FULL_MIN = 30;       // حتى لو شيت المناديب ماتغيرش: نراجع كله كل نص ساعة (عشان الأوردرات اللي اتضافت بعد الطرد)
+function curSyncRun() {
+  try { curEnsureTrigger_(); } catch (e) { log_('couriers', '', 'Trigger: ' + (e.message || e)); }
+  try { curCatchBosta_(); } catch (e) { log_('sync', '', 'Catch-up: ' + (e.message || e)); }
+  try { curSync_(false); } catch (e) { log_('couriers', '', String(e.message || e)); }
+}
 
-function curSync_() {
+// أول مرة بعد التحديث: يغيّر ميعاد المزامنة من كل ٣٠ دقيقة لكل ١٠ لوحده (من غير ما حد يشغّل حاجة)
+function curEnsureTrigger_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CUR_EVERY') === String(CUR_EVERY_MIN)) return;
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'curSyncRun').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('curSyncRun').timeBased().everyMinutes(CUR_EVERY_MIN).create();
+  props.setProperty('CUR_EVERY', String(CUR_EVERY_MIN));
+  log_('couriers', '', 'المزامنة بقت كل ' + CUR_EVERY_MIN + ' دقايق');
+}
+
+// لو رسالة من بوسطة وقعت (السيستم كان مشغول: Lock timeout) نجيب التحديثات من بوسطة على طول بدل ما نستنى نص ساعة
+function curCatchBosta_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(CTRL_LOG);
+  if (!sh || sh.getLastRow() < 2) return;
+  const props = PropertiesService.getScriptProperties();
+  const last = Number(props.getProperty('BOSTA_CATCH_AT')) || 0;
+  const n = Math.min(80, sh.getLastRow() - 1);
+  const rows = sh.getRange(sh.getLastRow() - n + 1, 1, n, 4).getValues();
+  const missed = rows.some(r => r[0] instanceof Date && r[0].getTime() > last && String(r[1]) === 'webhook' && /Lock timeout/i.test(String(r[3])));
+  if (!missed) return;
+  props.setProperty('BOSTA_CATCH_AT', String(Date.now()));
+  log_('sync', '', 'فيه تحديث من بوسطة وقع، بنجيبه دلوقتي');
+  syncRecent();
+}
+
+function curSync_(force) {
+  const props = PropertiesService.getScriptProperties();
+  const recs = curRead_();
+  // بصمة شيت المناديب: لو زي آخر مرة ومعداش نص ساعة على آخر مراجعة كاملة، مفيش حاجة نعملها
+  const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(recs), Utilities.Charset.UTF_8));
+  const fullAt = Number(props.getProperty('CUR_SYNC_AT')) || 0;
+  if (force !== false) force = true;
+  if (!force && sig === props.getProperty('CUR_SIG') && Date.now() - fullAt < CUR_FULL_MIN * 60 * 1000) return { same: true };
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { busy: true };
   try {
-    const recs = curRead_();
     const files = monthFiles_().map(f => loadOrders_(SpreadsheetApp.openById(f.getId()))).filter(Boolean);
     const review = curMatch_(files, recs);
     recs.forEach(x => { if (x.kind === 'review' && !x.sup && curD_(x.acc) && curD_(x.acc).getTime() >= monthStart_(-1).getTime() - 5 * DAY) review.push([x, x.why]); });
@@ -226,7 +264,8 @@ function curSync_() {
     curWriteReview_(review);
     const st = curState_(recs, review);
     curStatePut_(st);
-    PropertiesService.getScriptProperties().setProperty('CUR_SYNC_AT', String(Date.now()));
+    props.setProperty('CUR_SYNC_AT', String(Date.now()));
+    props.setProperty('CUR_SIG', sig);
     try { markDashDirty_(); } catch (e) {}
     return { recs: recs.length, matched: recs.filter(x => x.hit).length, wrote: wrote, review: review.length };
   } finally { lock.releaseLock(); }
@@ -439,10 +478,11 @@ function curSettings_() {
 function curSetup() {
   curSettings_();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'curSyncRun').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('curSyncRun').timeBased().everyMinutes(30).create();
+  ScriptApp.newTrigger('curSyncRun').timeBased().everyMinutes(CUR_EVERY_MIN).create();
+  PropertiesService.getScriptProperties().setProperty('CUR_EVERY', String(CUR_EVERY_MIN));
   const r = curSync_();
-  try { audit_({ name: 'صاحب الشيت', role: 'admin', uname: '' }, 'تشغيل مزامنة المناديب', 'كل ٣٠ دقيقة'); } catch (e) {}
-  curSyncAlert_(r, '✅ مزامنة المناديب اشتغلت، وهتتحدث كل ٣٠ دقيقة.');
+  try { audit_({ name: 'صاحب الشيت', role: 'admin', uname: '' }, 'تشغيل مزامنة المناديب', 'كل ١٠ دقايق'); } catch (e) {}
+  curSyncAlert_(r, '✅ مزامنة المناديب اشتغلت، وهتتحدث كل ١٠ دقايق.');
 }
 
 function curSyncNow() { curSyncAlert_(curSync_(), '✅ اتحدّث من شيت المناديب.'); }
