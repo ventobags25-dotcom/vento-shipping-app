@@ -200,6 +200,8 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
   let state = { res: null, cat: '', sev: '', who: '', q: '', showSeen: false };
   let seen = store.get('seen', {});
   const ls = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
+  // لينك جاهز: /team/?api=<رابط السكربت> بيحفظ الرابط ويشيله من العنوان
+  try { const q = new URLSearchParams(location.search).get('api'); if (q && /^https:\/\/script\.google(usercontent)?\.com\//.test(q)) { localStorage.setItem('team.api', q); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) {}
   let API = ls.get('team.api') || ls.get('vento.api'), KEY = ls.get('team.key');
   const DEV = (() => { let id = ls.get('team.dev'); if (!id) { id = Math.random().toString(36).slice(2, 8); ls.set('team.dev', id); } return 'مراجعة · ' + ((/iPhone|iPad|Android/.exec(navigator.userAgent) || ['جهاز'])[0]) + ' · ' + id; })();
 
