@@ -170,6 +170,8 @@ function alertsNow() {
 // ---------- للتطبيق: التنبيهات اللي التيم يشوفها (كل واحد حسب صلاحيته) ----------
 // GET ?api=alerts
 function alertsData_(key) {
+  // أبلكيشن مراجعة التيم بيستخدم نفس الراوت (?api=alerts&team=1) عشان مانلمسش Code.gs · Team.gs
+  if (REQ_P && REQ_P.team && typeof teamData_ === 'function') return teamData_(key, REQ_P);
   const u = userOf_(key);
   if (!u) throw new Error('unauthorized');
   const c = CacheService.getScriptCache(), ck = 'ALERTS_APP';
