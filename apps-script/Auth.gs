@@ -24,8 +24,10 @@ const U_COLS = 7;
 
 // الجهاز اللي بيكلم السيستم دلوقتي (التطبيق بيبعته مع كل طلب)
 let REQ_DEV = '';
+let REQ_P = {};   // باراميترات الطلب (Team.gs بيستخدمها)
 function setReq_(e, body) {
   const p = (e && e.parameter) || {};
+  REQ_P = p;
   REQ_DEV = String((body && body.dev) || p.dev || '').slice(0, 80);
 }
 
