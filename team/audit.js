@@ -226,12 +226,14 @@
       if (!tn || !at || !inMonth(at) || /Customer Return/i.test(type)) return;
       if (rowsByTn[tn]) return;
       const pending = /pickup\s*requested/i.test(txt(b[3]));
-      const twin = (rowsByName[nkey(b[9])] || []).find(r => !r.date || Math.abs(r.date - at) < 8 * DAY);
+      // لو العميل عنده كذا صف: الأولوية للصف اللي مفيهوش بوليصة، وبعدين الأقرب في التاريخ
+      const twin = (rowsByName[nkey(b[9])] || []).filter(r => !r.date || Math.abs(r.date - at) < 8 * DAY)
+        .sort((x, y) => (x.tns.length ? 1 : 0) - (y.tns.length ? 1 : 0) || Math.abs((x.date || at) - at) - Math.abs((y.date || at) - at))[0];
       if (twin) {
         // بوليصة مندوب اتطبعت واتمسحت، أو اتشحن ببوليصة تانية: مش غلطة
         if (pending && (twin.cur || twin.office || twin.tns.length)) return;
         add(pending ? 'low' : 'mid', 'data', { who: who(twin), row: twin.row, sheet: twin.sheet, ref: tn, name: twin.name, phone: twin.phone, at, link: 'https://business.bosta.co/orders/' + encodeURIComponent(tn),
-          title: 'رقم البوليصة مش مكتوب في الشيت', detail: 'بوسطة فيها شحنة ' + tn + ' (' + txt(b[3]) + ') باسم العميل ده، والصف ' + (twin.tns.length ? 'مكتوب فيه بوليصة تانية' : 'عمود البوليصة فاضي') });
+          title: /exchange/i.test(type) ? 'استبدال على بوسطة مش متسجل في الشيت' : 'رقم البوليصة مش مكتوب في الشيت', detail: 'بوسطة فيها ' + (/exchange/i.test(type) ? 'شحنة استبدال ' : 'شحنة ') + tn + ' (' + txt(b[3]) + ') باسم العميل ده، والصف ' + (twin.tns.length ? 'مكتوب فيه بوليصة تانية' : 'عمود البوليصة فاضي') });
         return;
       }
       add(pending ? 'low' : 'high', 'bosta', { who: 'الشحن', ref: tn, name: txt(b[9]), at, amount: money(b[4]), link: 'https://business.bosta.co/orders/' + encodeURIComponent(tn),
