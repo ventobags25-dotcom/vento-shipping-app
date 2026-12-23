@@ -268,6 +268,12 @@ body[data-role=admin] .staffonly{display:none!important}
 .rwarn{background:var(--warn-bg);color:#a86f00;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:700;margin:0 0 10px}
 nav.tabs button{position:relative}
 nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge);position:absolute;top:2px;inset-inline-start:calc(50% + 6px);background:var(--critical);color:#fff;font-size:10.5px;font-weight:800;border-radius:999px;padding:0 5px;line-height:16px;min-width:16px;text-align:center}
+.items{margin:10px 0 4px;border-top:1px solid var(--line,#2a2f38);padding-top:8px}
+.ihead{margin:4px 0 6px;font-size:15px}.ihead small{font-weight:400;opacity:.75;margin-inline-start:6px}
+.ilist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ilist li{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.08)}
+.ilist small{display:block;opacity:.75;font-size:12px}.ip{text-align:end;white-space:nowrap}
+.itot{margin:8px 2px 0;font-size:14px}
 </style>
 </head>
 <body data-role="admin">
@@ -936,6 +942,34 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   }
 
   // ---------- order details sheet ----------
+  // المنتجات اللي في البوليصة: الكود واللون والكمية والسعر (Items.gs)
+  const ITEMS = new Map();
+  async function itemsLoad(tn){
+    const box = () => document.getElementById('items');
+    let d = ITEMS.get(tn);
+    try {
+      if (!d) {
+        if (!API) d = { tn, source: 'order', name: '#11959', total: 2793, ship: 95, items: [{ name: 'Cross Carry Large', color: 'Dark Blue', sku: '2438', qty: 1, price: 1199, total: 899 }, { name: 'Cross Carry Large', color: 'Red', sku: '2438', qty: 1, price: 1199, total: 899 }, { name: 'Cross Carry Large', color: 'Gray', sku: '2438', qty: 1, price: 1199, total: 900 }] };
+        else {
+          const res = await fetch(API + (API.includes('?') ? '&' : '?') + 'api=alerts&items=' + encodeURIComponent(tn) + '&key=' + encodeURIComponent(KEY) + devQ() + '&t=' + Date.now(), { cache: 'no-store', redirect: 'follow' });
+          d = JSON.parse(await res.text());
+          if (d.error === 'unauthorized') { authLost(); return; }
+          if (d.error) throw new Error(d.error);
+          if (!('items' in d)) throw new Error('السكربت لسه ما اتحدّثش بملف Items.gs');
+        }
+        ITEMS.set(tn, d);
+      }
+    } catch (e) { if (box() && box().dataset.tn === tn) box().innerHTML = `<p class="sub" style="margin:6px 0">مقدرناش نجيب المنتجات: ${esc(e.message)}</p>`; return; }
+    const el = box(); if (!el || el.dataset.tn !== tn) return;   // اتفتح أوردر تاني في الوقت ده
+    const money = d.items.some(x => x.price != null);
+    if (d.items.length) {
+      el.innerHTML = `<h4 class="ihead">المنتجات${d.name ? ` <small class="num">${esc(d.name)}${d.source === 'draft' ? ' · درافت' : ''}${d.cancelled ? ' · ملغي على شوبيفاي' : ''}</small>` : ''}</h4>
+        <ul class="ilist">${d.items.map(x => `<li><div><b>${esc(x.name)}</b>${x.color ? ` · ${esc(x.color)}` : ''}<small>كود <span class="num" dir="ltr">${esc(x.sku || '—')}</span> · <span class="num">${fmt(x.qty)}</span> قطعة</small></div>${money ? `<div class="ip"><b class="num">${fmt2(x.total)}</b><small>ج${x.total < x.price * x.qty - 0.5 ? ` · بدل <s class="num">${fmt2(x.price * x.qty)}</s>` : ''}</small></div>` : ''}</li>`).join('')}</ul>
+        ${money && d.total != null ? `<p class="itot">الإجمالي <b class="num">${fmt2(d.total)}</b> ج${d.ship != null ? ` · منه شحن <span class="num">${fmt2(d.ship)}</span>` : ''}</p>` : ''}`;
+    } else if (d.source === 'bosta' && d.desc) {
+      el.innerHTML = `<h4 class="ihead">المكتوب على البوليصة</h4><p class="sub" style="white-space:pre-wrap;margin:4px 0">${esc(d.desc)}${d.count ? ` · <span class="num">${fmt(d.count)}</span> قطعة` : ''}</p><p class="sub" style="margin:0">مش لاقي لينك الأوردر في الشيت، فده الوصف من بوسطة</p>`;
+    } else el.innerHTML = '<p class="sub" style="margin:6px 0">مش لاقي المنتجات: البوليصة مش متسجلة في الشيت</p>';
+  }
   function openSheet(r){
     if (!r) return;
     const d = x => x ? x.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
@@ -954,6 +988,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
         <dt>آخر تحديث</dt><dd>${d(r.lu)}</dd>
         ${r.fd ? `<dt>اتقفل في</dt><dd>${d(r.fd)}</dd>` : ''}
       </dl>
+      ${r.curOnly ? '' : `<div id="items" class="items" data-tn="${esc(r.tn)}"><p class="sub" style="margin:6px 0">بنجيب المنتجات…</p></div>`}
       <div class="row-btns">
         <button class="abtn pri" id="cp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>نسخ البوليصة</button>
         ${r.phone ? `<a class="abtn" href="tel:${esc(String(r.phone).replace(/[^\d+]/g,''))}">📞 اتصال</a><a class="abtn" href="https://wa.me/${esc(waNum(r.phone))}" target="_blank" rel="noopener">واتساب</a>` : ''}
@@ -963,6 +998,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     $('#close').onclick = closeSheet;
     $('#scrim').classList.add('on'); $('#sheet').classList.add('on');
     history.pushState({ sheet: 1 }, '');
+    if (!r.curOnly) itemsLoad(r.tn);
   }
   function waNum(p){ let n = String(p).replace(/\D/g, ''); if (n.startsWith('0')) n = '2' + n; return n; }
   function closeSheet(fromPop){ if (!$('#sheet').classList.contains('on')) return; $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); if (fromPop !== true) history.back(); }

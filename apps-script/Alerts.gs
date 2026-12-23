@@ -172,6 +172,8 @@ function alertsNow() {
 function alertsData_(key) {
   // أبلكيشن مراجعة التيم بيستخدم نفس الراوت (?api=alerts&team=1) عشان مانلمسش Code.gs · Team.gs
   if (REQ_P && REQ_P.team && typeof teamData_ === 'function') return teamData_(key, REQ_P);
+  // تفاصيل الأوردر في أبلكيشن الشحن: المنتجات اللي في البوليصة (?api=alerts&items=<رقم البوليصة>) · Items.gs
+  if (REQ_P && REQ_P.items && typeof itemsData_ === 'function') return itemsData_(key, REQ_P.items);
   const u = userOf_(key);
   if (!u) throw new Error('unauthorized');
   const c = CacheService.getScriptCache(), ck = 'ALERTS_APP';
