@@ -120,6 +120,8 @@ function teamData_(key, p) {
   step('cur', () => tmOrdersTab_(ss0));
   step('prev', () => fp ? tmOrdersTab_(SpreadsheetApp.openById(fp.getId())) : []);
   step('next', () => fn ? tmOrdersTab_(SpreadsheetApp.openById(fn.getId())) : []);
+  // تاب الاستبدال والمرتجع (الاستبدالات بتتسجل هنا مش في Orders)
+  step('returns', () => { const sh = ss0.getSheets().find(x => x.getName().trim() === 'شيت المرتجع'); return sh && sh.getLastRow() > 0 ? sh.getRange(1, 1, sh.getLastRow(), Math.min(sh.getLastColumn(), 16)).getDisplayValues().filter(r => r.some(x => x !== '')) : []; });
   step('social', () => { const sh = ss0.getSheetByName('social order'); return sh ? sh.getRange('A1:E40').getDisplayValues() : []; });
   step('bosta', () => {
     const sh = SpreadsheetApp.getActive().getSheetByName('Bosta Data');

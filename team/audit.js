@@ -111,6 +111,14 @@
     const nearAmount = (amt, t) => amt == null ? [] : every.filter(r => !r.ids.length && !r.dids.length && r.total != null && Math.abs(r.total - amt) <= 1 && r.date && t && Math.abs(r.date - t) < 3 * DAY);
     const nearName = (nm, t) => { const k = nkey(nm); return k && k.length > 3 ? (rowsByName[k] || []).filter(r => !r.date || !t || Math.abs(r.date - t) < 6 * DAY) : []; };
     const sameCust = (ph, nm) => { const r = (ph && rowsByPhone[ph] || [])[0] || (rowsByName[nkey(nm)] || [])[0]; return r ? ' · نفس العميل عنده صف ' + r.row + (r.sheet === 'cur' ? '' : ' في شيت الشهر التاني') + (r.date ? ' يوم ' + cday(r.date).slice(5).split('-').reverse().join('/') : '') + ' (لو ده استبدال أو أوردر جديد لازم يتسجل)' : ''; };
+    // تاب «شيت المرتجع»: الاستبدالات والمرتجعات بتتسجل هناك (اسم العميل + الموبايل)
+    const retPh = {}, retNm = {};
+    (function () {
+      const v = data.returns || []; if (!v.length) return;
+      const h = v[0].map(norm), iN = h.findIndex(x => x.indexOf('اسمالعميل') === 0), iP = h.findIndex(x => x.indexOf('رقمهاتف') === 0), iT = h.findIndex(x => x.indexOf('نوعالطلب') === 0);
+      v.slice(1).forEach((r, k) => { const x = { row: k + 2, name: txt(r[iN]), type: txt(r[iT]) }; const p = phone(r[iP]); if (p) retPh[p] = x; const nk = nkey(r[iN]); if (nk) retNm[nk] = x; });
+    })();
+    const inReturns = (ph, nm) => (ph && retPh[ph]) || retNm[nkey(nm)] || null;
     const noteOf = r => r.note ? ' · ملاحظة الشيت: ' + r.note.replace(/\s+/g, ' ').slice(0, 90) : '';
 
     // ١) أوردرات الويب سايت اللي مش في الشيت
@@ -144,9 +152,33 @@
           title: 'الدرافت متسجل في الشيت من غير لينك', detail: 'لقيته ' + (data.noPII ? 'بنفس المبلغ والتاريخ' : 'بالموبايل أو الاسم') + ' في صف ' + r.row + ' بس عمود LINK فاضي' });
         return;
       }
+      const rt = inReturns(d.phone, d.cust);
+      if (rt) return;   // متسجل في «شيت المرتجع» (استبدال)
       const ctxD = sameCust(d.phone, d.cust);
       add('high', 'missing', { who: 'سوشيال', ref: d.name, name: d.cust || (data.noPII ? '' : 'من غير اسم'), phone: d.phone, at: d.at, link: d.url, amount: d.total,
         title: 'درافت سوشيال مش في الشيت', detail: data.noPII ? 'مش لاقي لينك الدرافت ده في الشيت' : d.phone || d.cust ? 'مش لاقيه في الشيت لا باللينك ولا بالموبايل ولا بالاسم' + ctxD : 'الدرافت من غير اسم ولا موبايل على شوبيفاي، فمش عارفين نطابقه' });
+    });
+
+    // ٤) شحنات بوسطة اللي مش في أي شيت
+    (data.bosta || []).forEach(b => {
+      const tn = txt(b[0]), type = txt(b[1]), at = parseDate(b[5]);
+      if (!tn || !at || !inMonth(at) || /Customer Return/i.test(type)) return;
+      if (rowsByTn[tn]) return;
+      const pending = /pickup\s*requested/i.test(txt(b[3]));
+      if (/exchange/i.test(type) && inReturns('', b[9])) return;   // الاستبدال متسجل في «شيت المرتجع»
+      // لو العميل عنده كذا صف: الأولوية للصف اللي مفيهوش بوليصة، وبعدين الأقرب في التاريخ
+      const twin = (rowsByName[nkey(b[9])] || []).filter(r => !r.date || Math.abs(r.date - at) < 8 * DAY)
+        .sort((x, y) => (x.tns.length ? 1 : 0) - (y.tns.length ? 1 : 0) || Math.abs((x.date || at) - at) - Math.abs((y.date || at) - at))[0];
+      if (twin) {
+        // بوليصة مندوب اتطبعت واتمسحت، أو اتشحن ببوليصة تانية: مش غلطة
+        if (pending && (twin.cur || twin.office || twin.tns.length)) return;
+        twin.bostaTn = tn;   // الصف ده اتشحن ببوسطة فعلاً حتى لو البوليصة مش مكتوبة
+        add(pending ? 'low' : 'mid', 'data', { who: who(twin), row: twin.row, sheet: twin.sheet, ref: tn, name: twin.name, phone: twin.phone, at, link: 'https://business.bosta.co/orders/' + encodeURIComponent(tn),
+          title: /exchange/i.test(type) ? 'استبدال على بوسطة مش متسجل في الشيت' : 'رقم البوليصة مش مكتوب في الشيت', detail: 'بوسطة فيها ' + (/exchange/i.test(type) ? 'شحنة استبدال ' : 'شحنة ') + tn + ' (' + txt(b[3]) + ') باسم العميل ده، والصف ' + (twin.tns.length ? 'مكتوب فيه بوليصة تانية' : 'عمود البوليصة فاضي') });
+        return;
+      }
+      add(pending ? 'low' : 'high', 'bosta', { who: 'الشحن', ref: tn, name: txt(b[9]), at, amount: money(b[4]), link: 'https://business.bosta.co/orders/' + encodeURIComponent(tn),
+        title: 'شحنة على بوسطة مش متسجلة في الشيت', detail: [type === 'Send' ? 'توصيل' : /exchange/i.test(type) ? 'استبدال' : type, txt(b[3]), b[4] && b[4] !== '0' ? 'تحصيل ' + b[4] : '', pending ? (/exchange/i.test(type) ? 'بوسطة لسه ما استلمتهاش' : 'لو دي بوليصة مندوب اتمسحت من بوسطة سيبها') : ''].filter(Boolean).join(' · ') });
     });
 
     // ٣) صفوف الشهر نفسه
@@ -167,7 +199,8 @@
       const ref = o ? o.name : d ? d.name : '';
       base.ref = ref; base.link = o ? o.url : d ? d.url : '';
       base.at = (o && o.at) || (d && d.at) || r.date;   // تاريخ الأوردر على شوبيفاي أدق من التاريخ المكتوب في الشيت
-      const age = r.date ? now - r.date : 0;
+      // العمر من آخر تاريخ نعرفه (الشيت أو شوبيفاي)، عشان مانستعجلش على أوردر لسه جديد
+      const t0 = Math.max(r.date || 0, (o && o.at) || 0, (d && d.at) || 0), age = t0 ? now - t0 : 0;
 
       // تكرار
       // صفين لنفس الأوردر عادي لو واحد فيهم اترفض واتشحن تاني؛ بنعلّم بس لو الاتنين شغالين
@@ -197,7 +230,7 @@
       }
 
       // اتأكد واتشحن؟
-      const shipped = r.tns.length > 0 || !!r.cur;
+      const shipped = r.tns.length > 0 || !!r.cur || !!r.bostaTn;
       const closed = r.cancelled || r.refused || r.noAnswer || r.postponed || (o && o.cancelled);
       const noteCancel = /بيكنسل|كنسل|cancel|عايز(ه|ة)?\s*يلغ|هيلغ/i.test(r.note);
       if (!closed && !shipped && noteCancel) add('mid', 'cancel', Object.assign({}, base, { title: 'الملاحظة بتقول العميل بيكنسل والحالة مش متغيرة', detail: 'لو اتلغى فعلاً اكتب إلغاء في الشيت والغيه على شوبيفاي' + noteOf(r) }));
@@ -218,26 +251,6 @@
         if (/تم\s*التسليم|تم\s*التوريد/.test(r.curSt) && !r.delivered && !r.refused) add('mid', 'status', Object.assign({}, base, { title: 'المندوب سلّمه والشيت مش مكتوب اتسلم', detail: 'المندوب ' + r.cur + ': ' + r.curSt + ' · الشيت: ' + (r.del || 'فاضي') }));
         if (/مرتجع|رفض/.test(r.curSt) && r.delivered && !r.partial && !/^delivered/i.test(r.bosta)) add('mid', 'status', Object.assign({}, base, { title: 'المندوب كاتب مرتجع والشيت مكتوب اتسلم', detail: 'المندوب ' + r.cur + ': ' + r.curSt + ' · لو تسليم جزئي اكتب كده في «سبب الرفض»' }));
       }
-    });
-
-    // ٤) شحنات بوسطة اللي مش في أي شيت
-    (data.bosta || []).forEach(b => {
-      const tn = txt(b[0]), type = txt(b[1]), at = parseDate(b[5]);
-      if (!tn || !at || !inMonth(at) || /Customer Return/i.test(type)) return;
-      if (rowsByTn[tn]) return;
-      const pending = /pickup\s*requested/i.test(txt(b[3]));
-      // لو العميل عنده كذا صف: الأولوية للصف اللي مفيهوش بوليصة، وبعدين الأقرب في التاريخ
-      const twin = (rowsByName[nkey(b[9])] || []).filter(r => !r.date || Math.abs(r.date - at) < 8 * DAY)
-        .sort((x, y) => (x.tns.length ? 1 : 0) - (y.tns.length ? 1 : 0) || Math.abs((x.date || at) - at) - Math.abs((y.date || at) - at))[0];
-      if (twin) {
-        // بوليصة مندوب اتطبعت واتمسحت، أو اتشحن ببوليصة تانية: مش غلطة
-        if (pending && (twin.cur || twin.office || twin.tns.length)) return;
-        add(pending ? 'low' : 'mid', 'data', { who: who(twin), row: twin.row, sheet: twin.sheet, ref: tn, name: twin.name, phone: twin.phone, at, link: 'https://business.bosta.co/orders/' + encodeURIComponent(tn),
-          title: /exchange/i.test(type) ? 'استبدال على بوسطة مش متسجل في الشيت' : 'رقم البوليصة مش مكتوب في الشيت', detail: 'بوسطة فيها ' + (/exchange/i.test(type) ? 'شحنة استبدال ' : 'شحنة ') + tn + ' (' + txt(b[3]) + ') باسم العميل ده، والصف ' + (twin.tns.length ? 'مكتوب فيه بوليصة تانية' : 'عمود البوليصة فاضي') });
-        return;
-      }
-      add(pending ? 'low' : 'high', 'bosta', { who: 'الشحن', ref: tn, name: txt(b[9]), at, amount: money(b[4]), link: 'https://business.bosta.co/orders/' + encodeURIComponent(tn),
-        title: 'شحنة على بوسطة مش متسجلة في الشيت', detail: [type === 'Send' ? 'توصيل' : /exchange/i.test(type) ? 'استبدال' : type, txt(b[3]), b[4] && b[4] !== '0' ? 'تحصيل ' + b[4] : '', pending ? (/exchange/i.test(type) ? 'بوسطة لسه ما استلمتهاش' : 'لو دي بوليصة مندوب اتمسحت من بوسطة سيبها') : ''].filter(Boolean).join(' · ') });
     });
 
     // ٥) ملخص لكل مصدر
