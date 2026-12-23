@@ -130,10 +130,17 @@ function teamData_(key, p) {
   // شوبيفاي: من ٢٠ يوم قبل الشهر لحد ٥ أيام بعده (تاريخ بس، شوبيفاي مش بيقبل الساعة في البحث)
   const day = d => Utilities.formatDate(d, 'UTC', 'yyyy-MM-dd');
   const from = new Date(Date.UTC(y, m - 1, 1) - 20 * 864e5), to = new Date(Math.min(Date.UTC(y, m, 1) + 5 * 864e5, now.getTime() + 864e5));
-  step('orders', () => tmAll_('orders', 'legacyResourceId name createdAt sourceName cancelledAt totalPriceSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } } shippingAddress { name phone } customer { displayName }',
-    'created_at:>=' + day(from) + ' created_at:<' + day(to)));
-  step('drafts', () => tmAll_('draftOrders', 'legacyResourceId name status createdAt totalPriceSet { shopMoney { amount } } shippingAddress { name phone } customer { displayName defaultPhoneNumber { phoneNumber } } order { legacyResourceId }',
-    'created_at:>=' + day(from)));
+  // اسم العميل وموبايله (بيانات عملاء محمية) محتاجين خطة Grow أو أعلى. لو شوبيفاي رفضهم بنكمّل من غيرهم
+  const PII_O = ' shippingAddress { name phone } customer { displayName }', PII_D = ' shippingAddress { name phone } customer { displayName defaultPhoneNumber { phoneNumber } }';
+  const base_O = 'legacyResourceId name createdAt sourceName cancelledAt totalPriceSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } }';
+  const base_D = 'legacyResourceId name status createdAt totalPriceSet { shopMoney { amount } } order { legacyResourceId }';
+  const fO = 'created_at:>=' + day(from) + ' created_at:<' + day(to), fD = 'created_at:>=' + day(from);
+  const withPii = (fields, pii, filter, kind) => {
+    try { return tmAll_(kind, fields + pii, filter); }
+    catch (e) { if (!/protected|not approved|access/i.test(e.message || '')) throw e; out.noPII = true; return tmAll_(kind, fields, filter); }
+  };
+  step('orders', () => withPii(base_O, PII_O, fO, 'orders'));
+  step('drafts', () => withPii(base_D, PII_D, fD, 'draftOrders'));
 
   try { auditOnce_(u, 'فتح مراجعة التيم', month, 30); } catch (e) {}
   const s = JSON.stringify(out);
