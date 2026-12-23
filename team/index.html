@@ -270,7 +270,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 
   function compute(d, month) {
     const now = Date.parse(d.at) || Date.now();
-    const res = TeamAudit.audit({ month, now, orders: normOrders(d.orders), drafts: normDrafts(d.drafts), sheets: { cur: d.cur || [], prev: d.prev || [], next: d.next || [] }, social: d.social || [], bosta: d.bosta || [], graceH: +$('#grace').value || 12, shipDays: +$('#shipd').value || 2 });
+    const res = TeamAudit.audit({ month, now, orders: normOrders(d.orders), drafts: normDrafts(d.drafts), sheets: { cur: d.cur || [], prev: d.prev || [], next: d.next || [] }, social: d.social || [], bosta: d.bosta || [], graceH: +$('#grace').value || 12, shipDays: +$('#shipd').value || 2, noPII: !!d.noPII });
     res.month = month; res.at = now; res.errs = d.errs || [];
     return res;
   }

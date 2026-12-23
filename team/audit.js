@@ -101,10 +101,14 @@
       if (r.phone) (rowsByPhone[r.phone] = rowsByPhone[r.phone] || []).push(r);
       r.tns.forEach(t => (rowsByTn[t] = rowsByTn[t] || []).push(r));
     });
+    // نفس لينك الأوردر في صفين لعميلين مختلفين (موبايل واسم مختلفين في الشيت نفسه)
+    const otherCust = (a, b) => a.phone && b.phone && a.phone !== b.phone && nk0(a.name) !== nk0(b.name);
     const near = (ph, t) => (rowsByPhone[ph] || []).filter(r => !r.date || !t || Math.abs(r.date - t) < 6 * DAY);
     const nkey = s => String(s || '').toLowerCase().replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).slice(0, 2).join(' ').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     const rowsByName = {};
     every.forEach(r => { const k = nkey(r.name); if (k) (rowsByName[k] = rowsByName[k] || []).push(r); });
+    // صف من غير لينك بنفس المبلغ وفي نفس الأيام (لما شوبيفاي مايديناش اسم وموبايل)
+    const nearAmount = (amt, t) => amt == null ? [] : every.filter(r => !r.ids.length && !r.dids.length && r.total != null && Math.abs(r.total - amt) <= 1 && r.date && t && Math.abs(r.date - t) < 3 * DAY);
     const nearName = (nm, t) => { const k = nkey(nm); return k && k.length > 3 ? (rowsByName[k] || []).filter(r => !r.date || !t || Math.abs(r.date - t) < 6 * DAY) : []; };
     const sameCust = (ph, nm) => { const r = (ph && rowsByPhone[ph] || [])[0] || (rowsByName[nkey(nm)] || [])[0]; return r ? ' · نفس العميل عنده صف ' + r.row + (r.sheet === 'cur' ? '' : ' في شيت الشهر التاني') + (r.date ? ' يوم ' + cday(r.date).slice(5).split('-').reverse().join('/') : '') + ' (لو ده استبدال أو أوردر جديد لازم يتسجل)' : ''; };
     const noteOf = r => r.note ? ' · ملاحظة الشيت: ' + r.note.replace(/\s+/g, ' ').slice(0, 90) : '';
@@ -115,34 +119,34 @@
       if (!inMonth(o.at) || o.src !== 'web' || o.cancelled) return;
       if (now - o.at < graceMs) return;
       if (rowsByOrder[o.id]) return;
-      const byPh = (o.phone ? near(o.phone, o.at) : []).concat(nearName(o.cust, o.at));
+      const byPh = (o.phone ? near(o.phone, o.at) : []).concat(nearName(o.cust, o.at), data.noPII ? nearAmount(o.total, o.at) : []);
       if (byPh.length) {
         const r = byPh[0];
         if (!r.ids.length && !r.dids.length) r.linkedBy = 1;
         if (!r.ids.length && !r.dids.length && !r.wrongLink) add('low', 'data', { who: who(r), row: r.row, sheet: r.sheet, ref: o.name, name: o.cust, phone: o.phone, at: o.at, link: o.url,
-          title: 'الأوردر متسجل في الشيت من غير لينك', detail: 'لقيته بالموبايل أو الاسم في صف ' + r.row + ' بس عمود LINK فاضي' });
+          title: 'الأوردر متسجل في الشيت من غير لينك', detail: 'لقيته ' + (data.noPII ? 'بنفس المبلغ والتاريخ' : 'بالموبايل أو الاسم') + ' في صف ' + r.row + ' بس عمود LINK فاضي' });
         return;
       }
       const ctxO = sameCust(o.phone, o.cust);
       add('high', 'missing', { who: 'ويب سايت', ref: o.name, name: o.cust, phone: o.phone, at: o.at, link: o.url, amount: o.total,
-        title: 'أوردر على الويب سايت مش في الشيت', detail: 'مش لاقيه في الشيت لا باللينك ولا بالموبايل ولا بالاسم' + ctxO });
+        title: 'أوردر على الويب سايت مش في الشيت', detail: (data.noPII ? 'مش لاقي لينكه في الشيت (شوبيفاي مش بيدّي اسم العميل وموبايله على الخطة دي، فبندوّر باللينك بس)' : 'مش لاقيه في الشيت لا باللينك ولا بالموبايل ولا بالاسم') + ctxO });
     });
 
     // ٢) درافتات السوشيال اللي مش في الشيت
     (data.drafts || []).forEach(d => {
       if (!inMonth(d.at) || now - d.at < graceMs) return;
       if (rowsByDraft[d.id] || (d.orderId && rowsByOrder[d.orderId])) return;
-      const byPh = (d.phone ? near(d.phone, d.at) : []).concat(nearName(d.cust, d.at));
+      const byPh = (d.phone ? near(d.phone, d.at) : []).concat(nearName(d.cust, d.at), data.noPII ? nearAmount(d.total, d.at) : []);
       if (byPh.length) {
         const r = byPh[0];
         if (!r.ids.length && !r.dids.length) r.linkedBy = 1;
         if (!r.ids.length && !r.dids.length) add('low', 'data', { who: who(r), row: r.row, sheet: r.sheet, ref: d.name, name: d.cust, phone: d.phone, at: d.at, link: d.url,
-          title: 'الدرافت متسجل في الشيت من غير لينك', detail: 'لقيته بالموبايل أو الاسم في صف ' + r.row + ' بس عمود LINK فاضي' });
+          title: 'الدرافت متسجل في الشيت من غير لينك', detail: 'لقيته ' + (data.noPII ? 'بنفس المبلغ والتاريخ' : 'بالموبايل أو الاسم') + ' في صف ' + r.row + ' بس عمود LINK فاضي' });
         return;
       }
       const ctxD = sameCust(d.phone, d.cust);
-      add('high', 'missing', { who: 'سوشيال', ref: d.name, name: d.cust || 'من غير اسم', phone: d.phone, at: d.at, link: d.url, amount: d.total,
-        title: 'درافت سوشيال مش في الشيت', detail: d.phone || d.cust ? 'مش لاقيه في الشيت لا باللينك ولا بالموبايل ولا بالاسم' + ctxD : 'الدرافت من غير اسم ولا موبايل على شوبيفاي، فمش عارفين نطابقه' });
+      add('high', 'missing', { who: 'سوشيال', ref: d.name, name: d.cust || (data.noPII ? '' : 'من غير اسم'), phone: d.phone, at: d.at, link: d.url, amount: d.total,
+        title: 'درافت سوشيال مش في الشيت', detail: data.noPII ? 'مش لاقي لينك الدرافت ده في الشيت' : d.phone || d.cust ? 'مش لاقيه في الشيت لا باللينك ولا بالموبايل ولا بالاسم' + ctxD : 'الدرافت من غير اسم ولا موبايل على شوبيفاي، فمش عارفين نطابقه' });
     });
 
     // ٣) صفوف الشهر نفسه
@@ -150,6 +154,10 @@
     cur.forEach(r => {
       const base = { who: who(r), row: r.row, sheet: 'cur', name: r.name, phone: r.phone, at: r.date };
       const o = r.ids.map(id => ordById[id]).find(Boolean);
+      if (!r.wrongLink) r.ids.concat(r.dids).forEach(id => {
+        const twin = (rowsByOrder[id] || []).concat(rowsByDraft[id] || []).find(x => x !== r && !x.wrongLink && otherCust(x, r) && (x.sheet !== 'cur' || x.row < r.row));
+        if (twin) add('high', 'data', Object.assign({}, base, { ref: (ordById[id] || draftById[id] || {}).name || '', link: (ordById[id] || draftById[id] || {}).url || '', title: 'نفس لينك الأوردر في صفين لعميلين مختلفين', detail: 'صف ' + r.row + ' (' + r.name + ') وصف ' + twin.row + (twin.sheet === 'cur' ? '' : ' في شيت الشهر التاني') + ' (' + twin.name + ') عليهم نفس اللينك. واحد فيهم غلط، والإلغاء أو الشحن ممكن يكون اتعمل على الأوردر الغلط' }));
+      });
       if (r.wrongLink) {
         const w = r.wrongLink, real = (data.orders || []).find(x => x.phone === r.phone && x.src === 'web' && Math.abs(x.at - (r.date || x.at)) < 6 * DAY);
         add('high', 'data', { who: who(r), row: r.row, sheet: 'cur', name: r.name, phone: r.phone, at: r.date, ref: w.name, link: w.url,
@@ -172,7 +180,7 @@
 
       // إلغاء
       if (o) {
-        const reship = o.cancelled && r.delivered && (rowsByOrder[o.id] || []).some(x => x !== r && (x.refused || x.cancelled));
+        const reship = o.cancelled && r.delivered && (rowsByOrder[o.id] || []).some(x => x !== r && (x.refused || x.cancelled) && !otherCust(x, r));
         if (reship) add('mid', 'cancel', Object.assign({}, base, { title: 'اتشحن تاني واتسلم بس الأوردر ملغي على شوبيفاي', detail: 'أول مرة اترفض واتلغى، واتشحن تاني بنفس الأوردر واتسلم. البيعة دي مش محسوبة في مبيعات شوبيفاي' }));
         else if (o.cancelled && r.delivered) add('high', 'cancel', Object.assign({}, base, { title: 'اتسلم للعميل بس ملغي على شوبيفاي', detail: 'الشيت: ' + (r.del || '—') + ' · شوبيفاي: ملغي. ممكن يكون اتلغى أوردر غلط' }));
         else if (o.cancelled && !r.cancelled && !r.refused) add('high', 'cancel', Object.assign({}, base, { title: 'ملغي على شوبيفاي والشيت مش مكتوب فيه إلغاء', detail: 'الشيت: ' + ([r.del, r.st].filter(Boolean).join(' · ') || 'فاضي') }));
