@@ -704,7 +704,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   }
 
   const isOpen = r => !['Delivered','Returned','Lost'].includes(r.result);
-  const isStuck = r => r.result === 'In Progress' && r.pd && Date.now() - r.pd >= STUCK_DAYS * DAY;
+  const isStuck = r => !r.cp && r.result === 'In Progress' && r.pd && Date.now() - r.pd >= STUCK_DAYS * DAY;
 
   // ---------- render ----------
   function render(){
@@ -843,6 +843,38 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     $('#reasons').innerHTML = list.length ? list.map(([k,v]) => `<div class="rs"><span>${esc(k)}</span><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div><span class="num">${v}</span></div>`).join('') : '<div class="empty">مفيش مرتجعات في الفترة دي</div>';
   }
 
+  // ---------- طرود المناديب جوه تاب الأوردرات ----------
+  // بوليصة بوسطة اللي اتطبعت لأوردر مندوب بتفضل «مستني الاستلام» على بوسطة، فبنعرض حالة المندوب مكانها،
+  // وطرود المندوب اللي مالهاش بوليصة بتظهر في البحث برضه
+  let CURX = [];
+  const nkey = t => String(t || '').toLowerCase().replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).slice(0, 2).join(' ').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  const CUR_EFF = { delivered: 'Delivered', exchange: 'Delivered', partial: 'Delivered', refused: 'Returned' };
+  const eff = r => r.cp ? (CUR_EFF[r.cp.kind] || 'In Progress') : r.result;
+  function curPill(p){
+    if (p.kind === 'partial') return '<span class="pill ok">✓ استلم جزء · مندوب</span>';
+    if (CUR_EFF[p.kind] === 'Delivered') return '<span class="pill ok">✓ اتسلم · مندوب</span>';
+    if (p.kind === 'refused') return '<span class="pill bad">↩ رجع · مندوب</span>';
+    return `<span class="pill open">🛵 ${p.kind === 'open' ? 'مع المندوب' : esc(p.st)}</span>`;
+  }
+  const pillOf = r => r.cp ? curPill(r.cp) : pill(r.result);
+  function curMerge(){
+    ALL.forEach(r => { delete r.cp; });
+    const ps = ((AL.d && AL.d.parcels) || []).slice(), used = new Set();
+    const day = s => s ? Date.parse(s + 'T12:00:00Z') : 0;
+    // كل طرد بيتربط بأقرب بوليصة بوسطة لسه «مستني الاستلام» بنفس اسم العميل (من يومين قبله لعشر أيام بعده)
+    ps.forEach(p => {
+      const k = nkey(p.name), t = day(p.acc); if (!k || !t) return;
+      let best = null, bd = 1e15;
+      ALL.forEach(r => {
+        if (r.cp || r.result !== 'In Progress' || !/pickup requested/i.test(r.status || '') || nkey(r.customer) !== k || !r.od) return;
+        const dd = t - r.od.getTime(); if (dd < -2 * DAY || dd > 10 * DAY) return;
+        if (Math.abs(dd) < bd) { bd = Math.abs(dd); best = r; }
+      });
+      if (best) { best.cp = p; used.add(p); }
+    });
+    CURX = ps.filter(p => !used.has(p)).map(p => ({ tn: 'م' + p.code, curOnly: true, cp: p, customer: p.name, city: p.gov, phone: p.phone, result: 'In Progress',
+      lu: new Date(day(p.dlv || p.exec || p.acc) || Date.now()), od: new Date(day(p.acc) || Date.now()) }));
+  }
   function pill(res){
     if (res === 'Delivered') return '<span class="pill ok">✓ اتسلم</span>';
     if (res === 'Returned') return '<span class="pill bad">↩ رجع</span>';
@@ -860,18 +892,20 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
   function orderItems(list, emptyText){
     if (!list.length) return `<li class="empty">${emptyText}</li>`;
     return list.map(r => { ROWMAP.set(r.tn, r); return `<li data-tn="${esc(r.tn)}">
-      <div class="who"><b>${esc(r.customer || r.tn)}</b><small><span class="num">${esc(r.tn)}</span> · ${esc(r.city)} · ${ago(r.lu)}</small></div>
-      <div class="end">${pill(r.result)}${USER.role === 'admin' ? `<small><span class="num">${fmt(r.cod)}</span> ج</small>` : ''}</div></li>`; }).join('');
+      <div class="who"><b>${esc(r.customer || r.tn)}</b><small>${r.curOnly ? '🛵 طرد مندوب <span class="num">#' + esc(r.cp.code) + '</span>' : '<span class="num">' + esc(r.tn) + '</span>'} · ${esc(r.city)} · ${ago(r.lu)}${r.cp && r.cp.cur ? ' · ' + esc(r.cp.cur) : ''}</small></div>
+      <div class="end">${pillOf(r)}${USER.role === 'admin' && !r.cp ? `<small><span class="num">${fmt(r.cod)}</span> ج</small>` : ''}</div></li>`; }).join('');
   }
   document.addEventListener('click', e => { const li = e.target.closest('li[data-tn]'); if (li) openSheet(ROWMAP.get(li.dataset.tn) || ALL.find(r => r.tn === li.dataset.tn)); });
 
   // ---------- orders tab ----------
-  const CHIPS = [['all','الكل', () => true], ['open','في الطريق', isOpen], ['del','اتسلم', r => r.result === 'Delivered'],
-    ['ret','رجع', r => r.result === 'Returned'], ['lost','ضاع', r => r.result === 'Lost'], ['loss','خسران شحن', r => r.net < 0], ['stuck','متأخر عند بوسطة', isStuck]];
+  const CHIPS = [['all','الكل', () => true], ['open','في الطريق', r => !['Delivered','Returned','Lost'].includes(eff(r))], ['del','اتسلم', r => eff(r) === 'Delivered'],
+    ['ret','رجع', r => eff(r) === 'Returned'], ['lost','ضاع', r => r.result === 'Lost'], ['loss','خسران شحن', r => r.net < 0], ['stuck','متأخر عند بوسطة', isStuck]];
   $('#chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.chip = b.dataset.c; state.limit = 60; renderOrders(); });
   function renderOrders(){
     const q = state.q.toLowerCase();
-    const base = q ? ALL.filter(r => (r.tn + ' ' + (r.customer || '') + ' ' + (r.city || '') + ' ' + (r.phone || '')).toLowerCase().includes(q)) : ALL;
+    curMerge();
+    const pool = ALL.concat(CURX);
+    const base = q ? pool.filter(r => (r.tn + ' ' + (r.customer || '') + ' ' + (r.city || '') + ' ' + (r.phone || '') + (r.cp ? ' ' + r.cp.name + ' ' + r.cp.phone + ' ' + r.cp.code : '')).toLowerCase().includes(q)) : pool;
     const chips = CHIPS.filter(([k]) => !(k === 'loss' && USER.role !== 'admin') && !((k === 'del' || k === 'lost') && USER.role === 'wh'));
     if (!chips.some(c => c[0] === state.chip)) state.chip = 'all';
     $('#chips').innerHTML = chips.map(([k, t, f]) => `<button class="chip" data-c="${k}" aria-pressed="${state.chip === k}">${t}<span class="c num">${fmt(base.filter(f).length)}</span></button>`).join('');
@@ -906,12 +940,13 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if (!r) return;
     const d = x => x ? x.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
     $('#sheet').innerHTML = `<div class="grab"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3>${esc(r.customer || 'أوردر')}</h3>${pill(r.result)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3>${esc(r.customer || 'أوردر')}</h3>${pillOf(r)}</div>
       <dl class="kv">
-        <dt>رقم البوليصة</dt><dd><span class="num">${esc(r.tn)}</span></dd>
+        ${r.cp ? `<dt>المندوب</dt><dd>${esc(r.cp.cur || 'لسه')}</dd><dt>الحالة عند المندوب</dt><dd>${esc(r.cp.st)}${r.cp.reason ? ' · ' + esc(r.cp.reason) : ''}</dd><dt>كود الطرد</dt><dd><span class="num">${esc(r.cp.code)}</span></dd>${r.cp.phone && !r.phone ? `<dt>الموبايل</dt><dd><span class="num">${esc(r.cp.phone)}</span></dd>` : ''}` : ''}
+        ${r.curOnly ? '' : `<dt>رقم البوليصة</dt><dd><span class="num">${esc(r.tn)}</span>${r.cp ? ' <small>(بوليصة بوسطة اتطبعت للطرد، الشحن مع المندوب)</small>' : ''}</dd>`}
         <dt>المحافظة</dt><dd>${esc(r.city || '—')}</dd>
         ${r.phone ? `<dt>الموبايل</dt><dd><span class="num">${esc(r.phone)}</span></dd>` : ''}
-        ${USER.role === 'admin' ? `<dt>التحصيل (COD)</dt><dd><span class="num">${fmt(r.cod)}</span> ج</dd>
+        ${USER.role === 'admin' && !r.cp ? `<dt>التحصيل (COD)</dt><dd><span class="num">${fmt(r.cod)}</span> ج</dd>
         <dt>الشحن اللي دفعه العميل</dt><dd><span class="num">${fmt2(r.shipPaid)}</span> ج</dd>
         <dt>مصاريف بوسطة</dt><dd>${r.fees == null ? 'لسه' : '<span class="num">' + fmt2(r.fees) + '</span> ج'}</dd>
         <dt>صافي الشحن</dt><dd class="${r.net < 0 ? 'pos' : r.net > 0 ? 'neg' : ''}">${r.net == null ? '—' : '<span class="num">' + (r.net > 0 ? '+' : '') + fmt2(r.net) + '</span> ج'}</dd>` : ''}
@@ -924,7 +959,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
         ${r.phone ? `<a class="abtn" href="tel:${esc(String(r.phone).replace(/[^\d+]/g,''))}">📞 اتصال</a><a class="abtn" href="https://wa.me/${esc(waNum(r.phone))}" target="_blank" rel="noopener">واتساب</a>` : ''}
         <button class="abtn" id="close">قفل</button>
       </div>`;
-    $('#cp').onclick = () => copy(r.tn, 'اتنسخ رقم البوليصة');
+    $('#cp').onclick = () => r.curOnly ? copy(r.cp.code, 'اتنسخ كود الطرد') : copy(r.tn, 'اتنسخ رقم البوليصة');
     $('#close').onclick = closeSheet;
     $('#scrim').classList.add('on'); $('#sheet').classList.add('on');
     history.pushState({ sheet: 1 }, '');
@@ -1415,7 +1450,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       let d; try { d = JSON.parse(await res.text()); } catch (e) { return; }   // السكربت لسه متحدّثش
       if (d.error === 'unauthorized') { authLost(); return; }
       if (d.error) return;
-      AL.d = d; renderAlerts2();
+      AL.d = d; renderAlerts2(); if (state.view === 'orders') renderOrders();
       try { LS.set('alerts', JSON.stringify(d)); } catch (e) {}
     } catch (e) {}
   }
@@ -1487,6 +1522,9 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     return { days: 7, stock: [{ code: '5043', name: 'AOLONG Printed Mini Crossbody Bag', color: '1#', qty: 0, min: 5, brand: 'AOLONG' }, { code: '2612', name: 'Backpack Kipling', color: 'Black', qty: 1, min: 5, brand: 'Kipling' }],
       lost: [{ tn: '7304400077', type: 'توصيل', customer: 'هبة مصطفى', gov: 'الشرقيه', state: 'ضايعة', cod: 2100 }],
       ret: [{ tn: '7302200011', type: 'مرتجع', customer: 'منى إبراهيم', gov: 'القاهره', state: 'في مخزن بوسطة', age: 9 }],
+      parcels: [{ code: '641', name: 'ماما ياسين', phone: '01120786882', gov: 'الجيزة', area: 'اكتوبر', st: 'تم التسليم', kind: 'delivered', cur: 'محمد مجدى', acc: new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), dlv: '', exec: '', label: 'اتسلم', reason: '' },
+        { code: '702', name: 'ماما ياسين', phone: '01120786882', gov: 'الجيزة', area: 'اكتوبر', st: 'مع المندوب', kind: 'open', cur: 'هشام', acc: new Date(Date.now() - 864e5).toISOString().slice(0, 10), dlv: '', exec: '', label: '', reason: '' },
+        { code: '705', name: 'سارة علي', phone: '01000000000', gov: 'القاهرة', area: 'المعادى', st: 'مع المندوب', kind: 'open', cur: 'بلال جمال', acc: new Date(Date.now() - 864e5).toISOString().slice(0, 10), dlv: '', exec: '', label: '', reason: '' }],
       curReview: [{ code: '630', name: 'Mina tarek', phone: '01276621929', area: 'المعادى', cur: '', st: 'لسه', acc: '2026-12-17', why: 'مش لاقي الأوردر في تاب Orders بنفس الموبايل' }, { code: '466', name: 'Randa Beddah', phone: '', area: 'مدينة نصر', cur: 'مروان', st: 'تم التوريد', acc: '2026-11-16', why: 'مفيش رقم موبايل' }],
       cur: { days: 2, late: [{ code: '549', name: 'Maiada mohamed', phone: '01010143779', area: 'مدينة نصر', cur: 'هشام', st: 'جاري التسليم', age: 3 }],
         refused: [{ code: '542', name: 'غاده يسرى موسى', phone: '01000000000', area: 'المعادى', cur: 'ادم يوسف', st: 'مرتجع مع الراسل', kind: 'refused', reason: 'العميلة بتقول ان لون الشنطة مختلف' }] } };
@@ -1734,6 +1772,9 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
         cod: Math.round(250 + rnd() * 1500), result, lastUpdate: lu.toISOString(), finalDate: result === 'In Progress' ? '' : lu.toISOString(),
         shipPaid, fees, net: fees === '' ? '' : shipPaid - fees, reason: result === 'Returned' ? reasons[Math.floor(Math.pow(rnd(), 1.8) * reasons.length)] : '' });
     }
+    // مثال: أوردرين مندوب اتطبعلهم بوليصة بوسطة وفضلت «مستني الاستلام»
+    rows.push({ tn: '1746333090', customer: 'ماما ياسين', city: 'الجيزه', status: 'Pickup requested', cod: 0, result: 'In Progress', orderDate: new Date(now - 7 * DAY).toISOString(), lastUpdate: new Date(now - 4 * 3600e3).toISOString() },
+      { tn: '1022742715', customer: 'ماما ياسين', city: 'الجيزه', status: 'Pickup requested', cod: 0, result: 'In Progress', orderDate: new Date(now - DAY).toISOString(), lastUpdate: new Date(now - 4 * 3600e3).toISOString() });
     return { company: 'Vento', updatedAt: new Date().toISOString(), office: 214, rows };
   }
 

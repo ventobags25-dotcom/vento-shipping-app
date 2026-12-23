@@ -210,10 +210,27 @@ function alertsData_(key) {
     cur: ['admin', 'cs'].indexOf(r) !== -1 && cur ? { late: resFilter_('curlate', cur.late, x => x.code), refused: resFilter_('curref', cur.refused, x => x.code), days: cur.days } : null,
     // طرود المناديب اللي السيستم ماقدرش يربطها بأوردر: للمدير وخدمة العملاء والمخزن (من غير فلوس)
     curReview: ['admin', 'cs', 'wh'].indexOf(r) !== -1 && cur ? cur.review.map(x => ({ code: x.code, name: x.name, phone: x.phone, area: x.area || x.gov, cur: x.cur, st: x.st, acc: x.acc, why: x.why })) : [],
+    // طرود المناديب (آخر ٦٠ يوم) عشان تاب الأوردرات يعرض حالتهم ويلاقيهم بالبحث (من غير فلوس)
+    parcels: alertsParcels_(),
     at: all.at, days: all.days,
     stock: ['admin', 'wh', 'cs'].indexOf(r) !== -1 ? all.stock : [],
     lost: ['admin', 'cs'].indexOf(r) !== -1 ? resFilter_('lost', all.lost, x => x.tn) : [],
     ret: ['admin', 'cs', 'wh'].indexOf(r) !== -1 ? resFilter_('ret', all.ret, x => x.tn) : [],
     err: [all.stockErr, all.bostaErr].filter(Boolean).join(' · ')
   };
+}
+
+
+// طرود شيت المناديب لتاب الأوردرات: الاسم والموبايل والحالة والمندوب والتواريخ (كاش ٥ دقايق)
+function alertsParcels_() {
+  const c = CacheService.getScriptCache();
+  try { const s = c.get('CUR_PARCELS'); if (s) return JSON.parse(s); } catch (e) {}
+  let out = [];
+  try {
+    const cut = Utilities.formatDate(new Date(Date.now() - 60 * 864e5), TZ, 'yyyy-MM-dd');
+    out = curRead_().filter(x => (x.acc || '') >= cut).map(x => ({ code: x.code, name: x.name, phone: x.phone ? '0' + x.phone : '', gov: x.gov, area: x.area,
+      st: x.st || 'لسه', kind: x.kind, cur: x.cur, acc: x.acc, dlv: x.dlv, exec: x.exec, label: x.label || '', reason: x.reason || '' }));
+  } catch (e) { return []; }
+  try { const s = JSON.stringify(out); if (s.length < 95000) c.put('CUR_PARCELS', s, 300); } catch (e) {}
+  return out;
 }
