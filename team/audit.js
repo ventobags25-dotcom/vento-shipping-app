@@ -166,6 +166,7 @@
       const d = r.dids.map(id => draftById[id]).find(Boolean);
       const ref = o ? o.name : d ? d.name : '';
       base.ref = ref; base.link = o ? o.url : d ? d.url : '';
+      base.at = (o && o.at) || (d && d.at) || r.date;   // تاريخ الأوردر على شوبيفاي أدق من التاريخ المكتوب في الشيت
       const age = r.date ? now - r.date : 0;
 
       // تكرار

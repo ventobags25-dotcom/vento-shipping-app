@@ -140,6 +140,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 <section class="view" data-v="issues"><div class="wrap">
   <div class="hero"><div class="big" id="total">—</div><div><div id="headline" class="hl">حاجة محتاجة مراجعة</div><p class="note" id="scope"></p></div></div>
   <div class="sev" id="sev" role="group" aria-label="الخطورة"><button class="h" data-sev="high" aria-pressed="false"><b id="nh">—</b>مهمة</button><button class="m" data-sev="mid" aria-pressed="false"><b id="nm">—</b>متوسطة</button><button class="l" data-sev="low" aria-pressed="false"><b id="nl">—</b>بسيطة</button></div>
+  <div class="chips" id="days2" role="group" aria-label="الأيام"></div><input id="dayPick" type="date" aria-label="اختار يوم" hidden style="margin:-2px 0 10px">
   <div class="chips" id="cats" role="group" aria-label="نوع الغلطة"></div>
   <div class="bar2">
     <input id="q" type="search" placeholder="دوّر باسم أو موبايل أو رقم أوردر" aria-label="بحث">
@@ -197,7 +198,21 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
   const monthName = k => { const [y, m] = k.split('-'); return MONTHS_AR[+m - 1] + ' ' + Number(y).toLocaleString('ar-EG', { useGrouping: false }); };
   const arNum = t => String(t || '').replace(/\d+(\.\d+)?/g, x => x.replace('.', '').length >= 6 ? x : Number(x).toLocaleString('ar-EG'));
 
-  let state = { res: null, cat: '', sev: '', who: '', q: '', showSeen: false };
+  let state = { res: null, cat: '', sev: '', who: '', q: '', showSeen: false, day: 'all', pick: '' };
+  // فلتر الأيام (بتاريخ الأوردر بتوقيت القاهرة)
+  const DAYS = [['all', 'كل الشهر'], ['today', 'النهارده'], ['yday', 'امبارح'], ['week', 'آخر ٧ أيام'], ['pick', 'يوم معين']];
+  const cdayOf = t => TeamAudit.cday(t);
+  function dayOk(i) {
+    if (state.day === 'all') return true;
+    if (!i.at) return false;
+    const d = cdayOf(i.at), today = cdayOf(Date.now()), yday = cdayOf(Date.now() - 864e5), w = cdayOf(Date.now() - 6 * 864e5);
+    if (state.day === 'today') return d === today;
+    if (state.day === 'yday') return d === yday;
+    if (state.day === 'week') return d >= w && d <= today;
+    if (state.day === 'pick') return !state.pick || d === state.pick;
+    return true;
+  }
+  const dayLabel = () => state.day === 'pick' && state.pick ? fmtD(Date.parse(state.pick + 'T10:00:00Z')) : (DAYS.find(x => x[0] === state.day) || [, ''])[1];
   let seen = store.get('seen', {});
   const ls = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
   // لينك جاهز: /team/?api=<رابط السكربت> بيحفظ الرابط ويشيله من العنوان
@@ -303,27 +318,30 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
   function visible() {
     const r = state.res; if (!r) return [];
     const q = state.q.trim().toLowerCase();
-    return r.issues.filter(i => (state.showSeen ? !!seen[idOf(i)] : !seen[idOf(i)]) && (!state.sev || i.sev === state.sev) && (!state.cat || i.cat === state.cat) && (!state.who || i.who === state.who) && 
+    return r.issues.filter(i => dayOk(i) && (state.showSeen ? !!seen[idOf(i)] : !seen[idOf(i)]) && (!state.sev || i.sev === state.sev) && (!state.cat || i.cat === state.cat) && (!state.who || i.who === state.who) && 
       (!q || [i.ref, i.name, i.phone, i.title, i.detail, i.row].join(' ').toLowerCase().includes(q)));
   }
   function render() {
     const r = state.res; if (!r) return;
-    const open = r.issues.filter(i => !seen[idOf(i)]);
+    const open = r.issues.filter(i => !seen[idOf(i)] && dayOk(i));
+    $('#days2').innerHTML = DAYS.map(([k, t]) => `<button class="chip" data-day="${k}" aria-pressed="${state.day === k}">${k === 'pick' && state.day === 'pick' && state.pick ? esc(dayLabel()) : t}</button>`).join('');
+    $('#dayPick').hidden = state.day !== 'pick';
     $('#total').textContent = fmtN(open.length); $('#badge').textContent = open.length ? fmtN(open.length) : '';
-    $('#headline').textContent = open.length ? `حاجة محتاجة مراجعة في ${monthName(r.month)}` : `كله مظبوط في ${monthName(r.month)}`;
-    $('#scope').textContent = `راجعنا ${fmtN(r.counts.web)} أوردر ويب سايت و${fmtN(r.counts.drafts)} درافت على شوبيفاي و${fmtN(r.counts.rows)} صف في الشيت.` + (r.issues.length > open.length ? ` و${fmtN(r.issues.length - open.length)} علّمت عليهم إنك شفتهم.` : '');
+    const when = state.day === 'all' ? 'في ' + monthName(r.month) : '· ' + dayLabel();
+    $('#headline').textContent = open.length ? `حاجة محتاجة مراجعة ${when}` : `كله مظبوط ${when}`;
+    $('#scope').textContent = `راجعنا ${fmtN(r.counts.web)} أوردر ويب سايت و${fmtN(r.counts.drafts)} درافت على شوبيفاي و${fmtN(r.counts.rows)} صف في الشيت.` + ((x => x ? ` و${fmtN(x)} علّمت عليهم إنها اتحلّت.` : '')(r.issues.filter(i => seen[idOf(i)] && dayOk(i)).length));
     $('#nh').textContent = fmtN(open.filter(i => i.sev === 'high').length); $('#nm').textContent = fmtN(open.filter(i => i.sev === 'mid').length); $('#nl').textContent = fmtN(open.filter(i => i.sev === 'low').length);
     document.querySelectorAll('#sev [data-sev]').forEach(b => b.setAttribute('aria-pressed', state.sev === b.dataset.sev));
     const base = open.filter(i => !state.sev || i.sev === state.sev);
     const cc = {}; base.forEach(i => cc[i.cat] = (cc[i.cat] || 0) + 1);
-    const done = r.issues.length - open.length;
+    const done = r.issues.filter(i => seen[idOf(i)] && dayOk(i)).length;
     $('#showSeen').textContent = state.showSeen ? 'ارجع للي لسه' : 'اللي اتحلّت' + (done ? ' (' + fmtN(done) + ')' : '');
     $('#cats').innerHTML = `<button class="chip" data-cat="" aria-pressed="${!state.cat}">الكل<span>${fmtN(base.length)}</span></button>` +
       Object.keys(CAT).filter(k => cc[k]).map(k => `<button class="chip" data-cat="${k}" aria-pressed="${state.cat === k}">${CAT[k]}<span>${fmtN(cc[k])}</span></button>`).join('');
     const whos = [...new Set(r.issues.map(i => i.who).filter(Boolean))];
     $('#who').innerHTML = '<option value="">كل المصادر</option>' + whos.map(w => `<option${w === state.who ? ' selected' : ''}>${esc(w)}</option>`).join('');
     const list = visible();
-    $('#filt').textContent = (state.showSeen ? 'دي الحاجات اللي علّمت عليها إنها اتحلّت' : 'بيظهر ' + fmtN(list.length)) + (state.sev ? ' · ' + { high: 'المهمة', mid: 'المتوسطة', low: 'البسيطة' }[state.sev] + ' بس' : '') + (state.cat ? ' · ' + CAT[state.cat] : '');
+    $('#filt').textContent = (state.day !== 'all' ? dayLabel() + ' · ' : '') + (state.showSeen ? 'دي الحاجات اللي علّمت عليها إنها اتحلّت' : 'بيظهر ' + fmtN(list.length)) + (state.sev ? ' · ' + { high: 'المهمة', mid: 'المتوسطة', low: 'البسيطة' }[state.sev] + ' بس' : '') + (state.cat ? ' · ' + CAT[state.cat] : '');
     $('#list').innerHTML = list.length ? list.map((i, n) => {
       const s = seen[idOf(i)], link = /^https:\/\//.test(i.link || '') ? i.link : '';
       return `<li class="${i.sev}${s ? ' seen' : ''}"><div class="t">${esc(i.title)}</div>
@@ -341,6 +359,8 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
     $('#days tbody').innerHTML = r.days.map(d => `<tr class="${d.off ? 'off' : ''}"><td>${esc(fmtD(Date.parse(d.day + 'T10:00:00Z')))}</td><td class="n${d.tabY != null && d.tabY !== d.sheetY ? ' x' : ''}">${d.tabY == null ? '—' : fmtN(d.tabY)} / ${fmtN(d.sheetY)}</td><td class="n${d.tabM != null && d.tabM !== d.sheetM ? ' x' : ''}">${d.tabM == null ? '—' : fmtN(d.tabM)} / ${fmtN(d.sheetM)}</td><td class="n">${fmtN(d.sheetO)}</td><td class="n${d.drafts !== d.sheet ? ' x' : ''}">${fmtN(d.drafts)}</td></tr>`).join('');
   }
 
+  $('#days2').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (!b) return; state.day = b.dataset.day; if (state.day === 'pick' && !state.pick) { state.pick = cdayOf(Date.now()); $('#dayPick').value = state.pick; } render(); if (state.day === 'pick') try { $('#dayPick').showPicker(); } catch (er) {} });
+  $('#dayPick').addEventListener('change', () => { state.pick = $('#dayPick').value; render(); });
   $('#cats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) { state.cat = b.dataset.cat; render(); } });
   $('#who').onchange = () => { state.who = $('#who').value; render(); };
   $('#q').oninput = () => { state.q = $('#q').value; render(); };
