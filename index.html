@@ -1231,7 +1231,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       const cls = m.type === 'وارد' ? 'ok' : m.type === 'صادر' ? 'bad' : 'open';
       const t = m.at ? new Date(m.at).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
       return `<li data-v="${esc(m.v)}"><div class="who"><b>${stDot(it, 18)} <span class="num" dir="ltr">${esc(m.v)}</span> ${esc(it.name ? '· ' + it.name : '')}</b><small>${esc(m.by || '')}${t ? ' · ' + t : ''}${m.note ? ' · ' + esc(m.note) : ''}</small></div>
-        <div class="end"><span class="pill ${cls}">${m.type} <span class="num">${sign}${fmt(m.qty)}</span></span><small>الرصيد <span class="num">${fmt(m.after)}</span></small></div></li>`;
+        <div class="end"><span class="pill ${cls}">${esc(m.type)} <span class="num">${sign}${fmt(m.qty)}</span></span><small>الرصيد <span class="num">${fmt(m.after)}</span></small></div></li>`;
     }).join('') : '<li class="empty">لسه مفيش حركات</li>';
 
     const pal = d.palette || [];
@@ -1261,10 +1261,10 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       <div class="row-btns"><button class="abtn pri" id="m-save">تسجيل</button><button class="abtn" id="close">قفل</button></div>
       <div class="msg" id="m-msg"></div>` : `<p class="sub">التسجيل للمدير بس — انت تقدر تشوف الكميات.</p><div class="row-btns"><button class="abtn" id="close">قفل</button></div>`}
       ${stCan('codes') ? `<h3 class="sect" style="margin-top:16px">حد التنبيه</h3>
-      <div style="display:flex;gap:8px;align-items:flex-end"><div class="field" style="flex:1;margin:0"><label for="m-min">لما الرصيد يوصل لكام يبقا "ناقص"؟</label><input type="number" id="m-min" inputmode="numeric" min="0" value="${it.min || 0}"></div><button class="abtn" id="m-min-save" style="flex:none">حفظ</button></div>
+      <div style="display:flex;gap:8px;align-items:flex-end"><div class="field" style="flex:1;margin:0"><label for="m-min">لما الرصيد يوصل لكام يبقا "ناقص"؟</label><input type="number" id="m-min" inputmode="numeric" min="0" value="${+it.min || 0}"></div><button class="abtn" id="m-min-save" style="flex:none">حفظ</button></div>
       <div class="seg" id="m-min-scope" style="display:flex;margin-top:8px"><button data-s="code" aria-pressed="true" style="flex:1">كل ألوان ${esc(it.code)}</button><button data-s="v" style="flex:1">اللون ده بس</button></div>
       <div class="msg" id="m-min-msg"></div>` : ''}
-      ${hist.length ? `<h3 class="sect" style="margin-top:16px">آخر حركات اللون ده</h3><ul class="list">${hist.map(m => `<li style="cursor:default"><div class="who"><b>${m.type} <span class="num">${fmt(m.qty)}</span></b><small>${esc(m.by || '')}${m.at ? ' · ' + new Date(m.at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) : ''}${m.note ? ' · ' + esc(m.note) : ''}</small></div><div class="end"><small>الرصيد <span class="num">${fmt(m.after)}</span></small></div></li>`).join('')}</ul>` : ''}`;
+      ${hist.length ? `<h3 class="sect" style="margin-top:16px">آخر حركات اللون ده</h3><ul class="list">${hist.map(m => `<li style="cursor:default"><div class="who"><b>${esc(m.type)} <span class="num">${fmt(m.qty)}</span></b><small>${esc(m.by || '')}${m.at ? ' · ' + new Date(m.at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) : ''}${m.note ? ' · ' + esc(m.note) : ''}</small></div><div class="end"><small>الرصيد <span class="num">${fmt(m.after)}</span></small></div></li>`).join('')}</ul>` : ''}`;
     $('#close').onclick = closeSheet;
     if (stCan('codes')) {
       let scope = 'code';
