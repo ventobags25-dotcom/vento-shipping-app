@@ -127,6 +127,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
   <div id="l-api-f"><label for="l-api">رابط السكربت</label><input id="l-api" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/…"><p class="hint">هتلاقيه في أبلكيشن الشحن ← الإعدادات</p></div>
   <div><label for="l-u">اسم المستخدم</label><input id="l-u" autocomplete="username" autocapitalize="off" required></div>
   <div><label for="l-p">الباسورد</label><input id="l-p" type="password" autocomplete="current-password" required></div>
+  <div id="l-code-f" hidden><label for="l-code">كود التحقق</label><input id="l-code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><p class="hint" id="l-code-h">الكود اللي وصلك على الإيميل</p></div>
   <button id="l-go">دخول</button>
   <p class="msg" id="l-msg" role="status"></p>
 </form></div>
@@ -253,8 +254,11 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
     }
     btn.disabled = true; msg.textContent = 'بندخل…';
     try {
-      const d = await apiPost('login', { u: $('#l-u').value.trim(), p: $('#l-p').value });
-      if (d.error || !d.token) throw new Error(d.error || 'مقدرناش ندخل');
+      const d = await apiPost('login', { u: $('#l-u').value.trim(), p: $('#l-p').value, code: $('#l-code-f').hidden ? '' : $('#l-code').value.trim(), trust: ls.get('team.trust') });
+      if (d.need2fa) { $('#l-code-f').hidden = false; if (d.msg) $('#l-code-h').textContent = d.msg; $('#l-code').value = ''; $('#l-code').focus(); msg.textContent = d.error || 'اكتب الكود ودوس دخول'; return; }
+      if (d.error || !d.token) { if (d.need2fa === false) $('#l-code-f').hidden = true; throw new Error(d.error || 'مقدرناش ندخل'); }
+      if (d.trust) ls.set('team.trust', d.trust);
+      $('#l-code-f').hidden = true; $('#l-code').value = '';
       if (d.user && d.user.role && d.user.role !== 'admin') throw new Error('الأبلكيشن ده للمدير بس');
       KEY = d.token; ls.set('team.key', KEY); ls.set('team.api', API); $('#l-p').value = ''; $('#login').hidden = true; msg.textContent = '';
       acct(d.user); run(true);

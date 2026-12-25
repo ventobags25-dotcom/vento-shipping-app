@@ -5,6 +5,7 @@
  *
  * تاب "المستخدمين":
  *   A الاسم | B الصلاحية | C الكود القديم | D مفعّل | E اسم المستخدم | F باسورد جديد | G (مخفي) بصمة الباسورد
+ *   H الإيميل (للمدير: كود التحقق بخطوتين بيوصل عليه. لو فاضي بيوصل على إيميل صاحب الشيت)
  *
  *   • المدير يكتب اسم المستخدم في E والباسورد في F.
  *   • أول ما الشخص يدخل (أو من القائمة 🔐) الباسورد بيتحول لبصمة متشفّرة في G وخانة F بتتمسح.
@@ -20,7 +21,9 @@ const AUDIT_HEAD = ['الوقت', 'الاسم', 'اسم المستخدم', 'ال
 const SESSION_DAYS = 30;
 const MAX_FAILS = 5, LOCK_MIN = 15;
 const LEGACY_DAYS = 7;   // الكود القديم يفضل شغال الأيام دي من أول ما تجهّز الدخول بالباسورد
-const U_COLS = 7;
+const U_COLS = 8;
+const OTP_MIN = 10, OTP_TRIES = 5, TRUST_DAYS = 60;   // التحقق بخطوتين للمدير
+const PW_ITER = 2000;                                 // تشفير الباسورد (نسخة ٢)
 
 // الجهاز اللي بيكلم السيستم دلوقتي (التطبيق بيبعته مع كل طلب)
 let REQ_DEV = '';
@@ -35,20 +38,37 @@ function setReq_(e, body) {
 function sha_(s) {
   return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8));
 }
-function pwHash_(salt, pw) {
+function pwHash_(salt, pw) {   // النسخة القديمة (salt:hash) — بتتقري بس عشان تتحول للجديدة
   let h = salt + '|' + pw;
   for (let i = 0; i < 300; i++) h = sha_(h + '|' + salt);
   return h;
 }
+// النسخة الجديدة: PBKDF2-HMAC-SHA256 بآلاف اللفات (أبطأ بكتير على اللي بيجرّب باسوردات)
+function pwHash2_(salt, pw, iter) {
+  const key = Utilities.newBlob(String(pw)).getBytes();
+  let u = Utilities.computeHmacSha256Signature(Utilities.newBlob(salt + '\u0000\u0000\u0000\u0001').getBytes(), key);
+  const t = u.slice();
+  for (let i = 1; i < iter; i++) { u = Utilities.computeHmacSha256Signature(u, key); for (let j = 0; j < t.length; j++) t[j] ^= u[j]; }
+  return Utilities.base64Encode(t);
+}
+function pwMake_(pw) { const salt = Utilities.getUuid().replace(/-/g, ''); return 'v2$' + PW_ITER + '$' + salt + '$' + pwHash2_(salt, pw, PW_ITER); }
+function pwCheck_(stored, pw) {
+  stored = String(stored || '');
+  if (stored.indexOf('v2$') === 0) { const p = stored.split('$'); return p.length === 4 && pwHash2_(p[2], pw, Number(p[1])) === p[3]; }
+  const parts = stored.split(':');
+  return parts.length === 2 && pwHash_(parts[0], pw) === parts[1];
+}
+function maskEmail_(e) { e = String(e || ''); const i = e.indexOf('@'); return i > 1 ? e[0] + '***' + e.slice(i - 1) : e; }
 function uname_(s) { return String(s || '').trim().toLowerCase(); }
 
 function usersSheet_() { return SpreadsheetApp.getActive().getSheetByName(USERS_TAB); }
 function usersRows_() {
   const sh = usersSheet_();
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, U_COLS).getValues().map((r, i) => ({
+  const nc = Math.min(U_COLS, sh.getMaxColumns());
+  return sh.getRange(2, 1, sh.getLastRow() - 1, nc).getValues().map((r, i) => ({
     row: i + 2, name: String(r[0]).trim(), roleAr: String(r[1]).trim(), role: ROLES[String(r[1]).trim()] || '',
-    code: String(r[2]).trim(), active: String(r[3]).trim() !== 'لا', uname: uname_(r[4]), newPw: String(r[5] || ''), hash: String(r[6] || '')
+    code: String(r[2]).trim(), active: String(r[3]).trim() !== 'لا', uname: uname_(r[4]), newPw: String(r[5] || ''), hash: String(r[6] || ''), email: String(r[7] || '').trim()
   }));
 }
 
@@ -59,8 +79,7 @@ function hashPending_() {
   let n = 0;
   usersRows_().forEach(u => {
     if (!u.newPw) return;
-    const salt = Utilities.getUuid().replace(/-/g, '');
-    sh.getRange(u.row, 6, 1, 2).setValues([['', salt + ':' + pwHash_(salt, u.newPw)]]);
+    sh.getRange(u.row, 6, 1, 2).setValues([['', pwMake_(u.newPw)]]);
     n++;
   });
   return n;
@@ -91,7 +110,7 @@ function sessionUser_(token) {
 function cleanSessions_() {
   const p = PropertiesService.getScriptProperties(), all = p.getProperties(), now = Date.now();
   Object.keys(all).forEach(k => {
-    if (k.indexOf('S_') !== 0) return;
+    if (k.indexOf('S_') !== 0 && k.indexOf('TR_') !== 0) return;
     try { if (JSON.parse(all[k]).exp < now) p.deleteProperty(k); } catch (e) { p.deleteProperty(k); }
   });
 }
@@ -128,10 +147,7 @@ function login_(body) {
   finally { lock.releaseLock(); }
 
   let ok = false;
-  if (u && u.hash && u.active && u.role) {
-    const parts = u.hash.split(':');
-    ok = parts.length === 2 && pwHash_(parts[0], pw) === parts[1];
-  }
+  if (u && u.hash && u.active && u.role) ok = pwCheck_(u.hash, pw);
   if (!ok) {
     const n = fails + 1;
     cache.put(lk, String(n), LOCK_MIN * 60);
@@ -146,6 +162,24 @@ function login_(body) {
   }
 
   cache.remove(lk);
+  // الباسورد القديم بيتحول للتشفير الجديد أول ما صاحبه يدخل، وجلساته المفتوحة تفضل شغالة
+  if (u.hash.indexOf('v2$') !== 0) { try { u.hash = pwUpgrade_(u, pw); } catch (e) { log_('auth', '', 'تحويل التشفير: ' + (e.message || e)); } }
+
+  // المدير من جهاز جديد: كود على الإيميل الأول
+  let trustOut = '';
+  if (u.role === 'admin') {
+    const tr = String(body.trust || '');
+    const props = PropertiesService.getScriptProperties();
+    let trusted = false;
+    if (tr.length > 20) { try { const t = JSON.parse(props.getProperty('TR_' + sha_(tr).slice(0, 40)) || 'null'); trusted = !!t && t.u === un && t.exp > Date.now(); } catch (e) {} }
+    if (!trusted) {
+      const ok2 = otpStep_(u, un, String(body.code || '').replace(/\D/g, ''));
+      if (ok2 !== true) return ok2;
+      trustOut = 'tr.' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+      props.setProperty('TR_' + sha_(trustOut).slice(0, 40), JSON.stringify({ u: un, exp: Date.now() + TRUST_DAYS * DAY, dev: REQ_DEV }));
+      audit_({ name: u.name, role: u.role, uname: un }, 'جهاز جديد اتأكد', 'بالكود اللي على الإيميل · يفضل موثوق ' + TRUST_DAYS + ' يوم');
+    }
+  }
   const token = 't.' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   PropertiesService.getScriptProperties().setProperty(sessKey_(token), JSON.stringify({
     u: un, h: sha_(u.hash).slice(0, 10), exp: Date.now() + SESSION_DAYS * DAY, dev: REQ_DEV, at: Date.now()
@@ -153,7 +187,44 @@ function login_(body) {
   try { cleanSessions_(); } catch (e) {}
   const user = { name: u.name || un, role: u.role, uname: un };
   audit_(user, 'دخول', 'دخل باسم المستخدم والباسورد');
-  return { ok: true, token: token, user: user };
+  return trustOut ? { ok: true, token: token, user: user, trust: trustOut } : { ok: true, token: token, user: user };
+}
+
+// خطوة الكود: لو مفيش كود بنبعت واحد، لو فيه بنتأكد منه. بيرجّع true لو الكود صح
+function otpStep_(u, un, code) {
+  const c = CacheService.getScriptCache(), k = 'OTP_' + sha_(un).slice(0, 20);
+  let st = null; try { st = JSON.parse(c.get(k) || 'null'); } catch (e) {}
+  const who = { name: u.name, role: u.role, uname: un };
+  if (code && st) {
+    if (code === st.code) { c.remove(k); return true; }
+    st.tries = (st.tries || 0) + 1;
+    audit_(who, 'كود تحقق غلط', 'محاولة ' + st.tries + ' من ' + OTP_TRIES);
+    if (st.tries >= OTP_TRIES) { c.remove(k); notifyOwner_('⚠️ Vento: كود تحقق غلط كتير', 'حساب المدير "' + un + '" اتكتب له كود تحقق غلط ' + OTP_TRIES + ' مرات.\nالجهاز: ' + (REQ_DEV || 'مش معروف') + '\nلو مش انت، غيّر الباسورد بتاعه فوراً.'); return { error: 'الكود غلط كذا مرة. ادخل تاني عشان يتبعتلك كود جديد', need2fa: false }; }
+    c.put(k, JSON.stringify(st), OTP_MIN * 60);
+    return { error: 'الكود غلط', need2fa: true };
+  }
+  const to = u.email && /@/.test(u.email) ? u.email : ownerEmail_();
+  if (!to) return { error: 'مش لاقي إيميل يتبعتله الكود. اكتب إيميل المدير في تاب المستخدمين عمود H' };
+  const nc = String(Math.floor(100000 + Math.random() * 900000));
+  c.put(k, JSON.stringify({ code: nc, tries: 0 }), OTP_MIN * 60);
+  try { MailApp.sendEmail(to, 'Vento: كود الدخول ' + nc, 'كود الدخول لحساب "' + un + '": ' + nc + '\nالكود شغال ' + OTP_MIN + ' دقايق.\nالجهاز: ' + (REQ_DEV || 'مش معروف') + '\n\nلو مش انت اللي بتحاول تدخل، متكتبش الكود لحد، وغيّر الباسورد.'); }
+  catch (e) { log_('auth', '', 'إيميل الكود: ' + (e.message || e)); return { error: 'مقدرناش نبعت الكود على الإيميل، جرّب كمان شوية' }; }
+  audit_(who, 'اتبعت كود تحقق', 'على ' + maskEmail_(to));
+  return { need2fa: true, to: maskEmail_(to), msg: 'بعتنا كود من ٦ أرقام على ' + maskEmail_(to) };
+}
+
+// يحوّل بصمة الباسورد القديمة للجديدة، ويحدّث الجلسات المفتوحة بتاعة نفس الشخص عشان ماتخرجش
+function pwUpgrade_(u, pw) {
+  const nh = pwMake_(pw), oldH = sha_(u.hash).slice(0, 10), newH = sha_(nh).slice(0, 10);
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = usersSheet_();
+    if (String(sh.getRange(u.row, 7).getValue()) !== u.hash) return u.hash;   // حد غيّره في نفس اللحظة
+    sh.getRange(u.row, 7).setValue(nh);
+    const p = PropertiesService.getScriptProperties(), all = p.getProperties();
+    Object.keys(all).forEach(k => { if (k.indexOf('S_') !== 0) return; try { const x = JSON.parse(all[k]); if (x.u === u.uname && x.h === oldH) { x.h = newH; p.setProperty(k, JSON.stringify(x)); } } catch (e) {} });
+  } finally { lock.releaseLock(); }
+  return nh;
 }
 
 function logout_(body) {

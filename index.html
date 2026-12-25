@@ -474,6 +474,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     <div class="field" id="l-api-f"><label for="l-api">رابط السيستم</label><input type="url" id="l-api" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"><small>افتح اللينك اللي المدير بعتهولك، أو الزق الرابط هنا</small></div>
     <div class="field"><label for="l-u">اسم المستخدم</label><input id="l-u" dir="ltr" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
     <div class="field"><label for="l-p">الباسورد</label><div class="pw"><input id="l-p" type="password" dir="ltr" autocomplete="current-password" required><button type="button" class="eye" id="l-eye" aria-label="إظهار الباسورد" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="o" cx="12" cy="12" r="3"/><path class="x" d="M3 3l18 18M10.6 5.1A10.5 10.5 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div></div>
+    <div class="field" id="l-code-f" hidden><label for="l-code">كود التحقق</label><input id="l-code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*"><small id="l-code-h">الكود اللي وصلك على الإيميل</small></div>
     <div class="row-btns"><button class="abtn pri" id="l-go" type="submit">دخول</button></div>
     <div class="msg err" id="l-msg"></div>
     <p class="sub" style="margin:14px 0 0">نسيت الباسورد؟ كلّم المدير يعملك باسورد جديد.</p>
@@ -598,8 +599,12 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     }
     btn.disabled = true; msg.className = 'msg'; msg.textContent = 'بندخل…';
     try {
-      const d = await apiPost('login', { u: $('#l-u').value.trim(), p: $('#l-p').value });
-      if (d.error || !d.token) throw new Error(d.error || 'مقدرناش ندخل');
+      const d = await apiPost('login', { u: $('#l-u').value.trim(), p: $('#l-p').value, code: $('#l-code-f').hidden ? '' : $('#l-code').value.trim(), trust: LS.get('trust', '') });
+      // المدير من جهاز جديد: الكود اللي اتبعت على الإيميل
+      if (d.need2fa) { $('#l-code-f').hidden = false; if (d.msg) $('#l-code-h').textContent = d.msg; $('#l-code').value = ''; $('#l-code').focus(); msg.className = 'msg' + (d.error ? ' err' : ''); msg.textContent = d.error || 'اكتب الكود ودوس دخول'; return; }
+      if (d.error || !d.token) { if (d.need2fa === false) $('#l-code-f').hidden = true; throw new Error(d.error || 'مقدرناش ندخل'); }
+      if (d.trust) LS.set('trust', d.trust);
+      $('#l-code-f').hidden = true; $('#l-code').value = '';
       KEY = d.token; LS.set('key', KEY); $('#l-p').value = ''; $('#l-p').type = 'password'; $('#l-eye').setAttribute('aria-pressed', 'false'); $('#login').hidden = true; msg.textContent = '';
       toast('أهلاً ' + ((d.user && d.user.name) || '') + ' ✓');
       afterLogin();
