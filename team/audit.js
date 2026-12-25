@@ -17,6 +17,20 @@
     const t2 = Date.parse(s); return isNaN(t2) ? null : t2;
   };
 
+  // العميل طالب يستلم يوم معيّن: «الاستلام يوم 29 ديسمبر» / «تستلم يوم 26» / «يوم محدد». بيرجّع آخر اليوم ده، أو Infinity لو اليوم مش مكتوب
+  const AR_M = { 'يناير': 1, 'فبراير': 2, 'مارس': 3, 'ابريل': 4, 'أبريل': 4, 'مايو': 5, 'يونيو': 6, 'يوليو': 7, 'اغسطس': 8, 'أغسطس': 8, 'سبتمبر': 9, 'اكتوبر': 10, 'أكتوبر': 10, 'نوفمبر': 11, 'ديسمبر': 12 };
+  function wantDay_(st, note, orderAt) {
+    const t = digits(note || ''), fixed = /يوم\s*محدد/.test(st || '');
+    const m = t.match(/(?:تستلم|يستلم|الاستلام|استلام|التوصيل|توصيل|التسليم|تسليم)[^\n]{0,20}?يوم\s*(\d{1,2})(?:\s*\/\s*(\d{1,2})|\s*(يناير|فبراير|مارس|ابريل|أبريل|مايو|يونيو|يوليو|اغسطس|أغسطس|سبتمبر|اكتوبر|أكتوبر|نوفمبر|ديسمبر))?/);
+    if (!m) return fixed ? Infinity : null;
+    const base = new Date((orderAt || Date.now()) + CAIRO);
+    let y = base.getUTCFullYear(), mo = m[2] ? +m[2] : m[3] ? AR_M[m[3]] : base.getUTCMonth() + 1;
+    const d = +m[1];
+    if (!m[2] && !m[3] && d < base.getUTCDate()) mo++;              // يوم أصغر من يوم الأوردر = الشهر الجاي
+    if (mo < base.getUTCMonth() + 1 - 6) y++;
+    return Date.UTC(y, mo - 1, d + 1) - CAIRO;                       // آخر اليوم ده
+  }
+
   const COLS = {
     del: ['حالةالتسليم'], prep: ['حالهتجهيز', 'حالةتجهيز'], st: ['حالهالاوردر', 'حالةالاوردر', 'حالةالأوردر'],
     name: ['اسمالعميل'], phone: ['رقمالموبيل', 'رقمالموبايل'], total: ['اجماليالاوردر', 'إجماليالأوردر', 'اجمالي'],
@@ -68,7 +82,8 @@
         exchange: /استبدال|تبديل|فرق\s*موديل|بدل/.test(g('reason') + ' ' + g('note')),
         office: /مكتب/.test(prep),
         outStock: /out\s*of\s*stock|خلص/i.test(prep),
-        confirmed: /تاكيد|تأكيد/.test(st) || /منه|منة|ياسمين|واتس/.test(st)
+        confirmed: /تاكيد|تأكيد/.test(st) || /منه|منة|ياسمين/.test(st),   // «واتساب» لوحده مصدر الأوردر مش تأكيد
+        when: wantDay_(st, g('note'), parseDate(g('date')))
       });
     }
     return rows;
@@ -171,7 +186,7 @@
         .sort((x, y) => (x.tns.length ? 1 : 0) - (y.tns.length ? 1 : 0) || Math.abs((x.date || at) - at) - Math.abs((y.date || at) - at))[0];
       if (twin) {
         // بوليصة مندوب اتطبعت واتمسحت، أو اتشحن ببوليصة تانية: مش غلطة
-        if (pending && (twin.cur || twin.office || twin.tns.length)) return;
+        if (pending && (twin.cur || twin.curSt || twin.office || twin.tns.length)) return;
         twin.bostaTn = tn;   // الصف ده اتشحن ببوسطة فعلاً حتى لو البوليصة مش مكتوبة
         add(pending ? 'low' : 'mid', 'data', { who: who(twin), row: twin.row, sheet: twin.sheet, ref: tn, name: twin.name, phone: twin.phone, at, link: 'https://business.bosta.co/orders/' + encodeURIComponent(tn),
           title: /exchange/i.test(type) ? 'استبدال على بوسطة مش متسجل في الشيت' : 'رقم البوليصة مش مكتوب في الشيت', detail: 'بوسطة فيها ' + (/exchange/i.test(type) ? 'شحنة استبدال ' : 'شحنة ') + tn + ' (' + txt(b[3]) + ') باسم العميل ده، والصف ' + (twin.tns.length ? 'مكتوب فيه بوليصة تانية' : 'عمود البوليصة فاضي') });
@@ -230,11 +245,13 @@
       }
 
       // اتأكد واتشحن؟
-      const shipped = r.tns.length > 0 || !!r.cur || !!r.bostaTn;
+      const shipped = r.tns.length > 0 || !!r.cur || !!r.curSt || !!r.bostaTn;   // حالة المندوب لوحدها كفاية: الطرد عند المناديب ولسه ما اتعيّنلوش مندوب
       const closed = r.cancelled || r.refused || r.noAnswer || r.postponed || (o && o.cancelled);
       const noteCancel = /بيكنسل|كنسل|cancel|عايز(ه|ة)?\s*يلغ|هيلغ/i.test(r.note);
       if (!closed && !shipped && noteCancel) add('mid', 'cancel', Object.assign({}, base, { title: 'الملاحظة بتقول العميل بيكنسل والحالة مش متغيرة', detail: 'لو اتلغى فعلاً اكتب إلغاء في الشيت والغيه على شوبيفاي' + noteOf(r) }));
-      else if (!closed && !shipped && age > shipMs) {
+      else if (!closed && !shipped && r.when && now < r.when) { /* العميل طالب يستلم في ميعاد لسه ماجاش */ }
+      else if (!closed && !shipped && r.when && r.when !== Infinity && now - r.when > DAY) add('high', 'ship', Object.assign({}, base, { title: 'ميعاد الاستلام عدّى ومتشحنش', detail: 'العميل كان طالب يستلم يوم ' + cday(r.when - DAY).slice(5).split('-').reverse().join('/') + ' ولسه مفيش بوليصة ولا مندوب' + noteOf(r) }));
+      else if (!closed && !shipped && !r.when && age > shipMs) {
         if (r.delivered) add('mid', 'ship', Object.assign({}, base, { title: 'مكتوب اتسلم ومفيش بوليصة ولا مندوب', detail: 'حالة التسليم «' + r.del + '» بس مفيش رقم بوليصة ولا اسم مندوب' }));
         else if (r.office) add('high', 'ship', Object.assign({}, base, { title: 'توصيل مكتب ومش لاقيه في شيت المناديب', detail: 'بقاله ' + Math.floor(age / DAY) + ' يوم ولسه ماتربطش بمندوب' }));
         else if (r.confirmed) add('high', 'ship', Object.assign({}, base, { title: 'متأكد ومتشحنش', detail: 'بقاله ' + Math.floor(age / DAY) + ' يوم ومفيش بوليصة بوسطة ولا مندوب' + (r.outStock ? ' · مكتوب out of stock' : '') + noteOf(r) }));
@@ -248,8 +265,8 @@
         if (/return/i.test(r.bosta) && r.delivered) add('high', 'status', Object.assign({}, base, { title: 'بوسطة رجّعته والشيت مكتوب اتسلم', detail: 'بوسطة: ' + r.bosta + ' · الشيت: ' + r.del }));
       }
       if (r.curSt) {
-        if (/تم\s*التسليم|تم\s*التوريد/.test(r.curSt) && !r.delivered && !r.refused) add('mid', 'status', Object.assign({}, base, { title: 'المندوب سلّمه والشيت مش مكتوب اتسلم', detail: 'المندوب ' + r.cur + ': ' + r.curSt + ' · الشيت: ' + (r.del || 'فاضي') }));
-        if (/مرتجع|رفض/.test(r.curSt) && r.delivered && !r.partial && !/^delivered/i.test(r.bosta)) add('mid', 'status', Object.assign({}, base, { title: 'المندوب كاتب مرتجع والشيت مكتوب اتسلم', detail: 'المندوب ' + r.cur + ': ' + r.curSt + ' · لو تسليم جزئي اكتب كده في «سبب الرفض»' }));
+        if (/تم\s*التسليم|تم\s*التوريد/.test(r.curSt) && !r.delivered && !r.refused) add('mid', 'status', Object.assign({}, base, { title: 'المندوب سلّمه والشيت مش مكتوب اتسلم', detail: (r.cur ? 'المندوب ' + r.cur : 'شيت المناديب') + ': ' + r.curSt + ' · الشيت: ' + (r.del || 'فاضي') }));
+        if (/مرتجع|رفض/.test(r.curSt) && r.delivered && !r.partial && !/^delivered/i.test(r.bosta)) add('mid', 'status', Object.assign({}, base, { title: 'المندوب كاتب مرتجع والشيت مكتوب اتسلم', detail: (r.cur ? 'المندوب ' + r.cur : 'شيت المناديب') + ': ' + r.curSt + ' · لو تسليم جزئي اكتب كده في «سبب الرفض»' }));
       }
     });
 
