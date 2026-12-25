@@ -71,7 +71,8 @@ function legacyUntil_() {
   const v = Number(PropertiesService.getScriptProperties().getProperty('LEGACY_UNTIL'));
   return v || 0;   // صفر = لسه ما اتجهزش الدخول بالباسورد → الكود القديم شغال
 }
-function legacyOk_() { const t = legacyUntil_(); return !t || Date.now() < t; }
+// الكود القديم شغال بس لو فيه ميعاد متحدد ولسه ماجاش. لو الميعاد اتمسح لأي سبب يبقى مقفول (مش مفتوح)
+function legacyOk_() { const t = legacyUntil_(); return !!t && Date.now() < t; }
 
 // ---------- الجلسات ----------
 function sessKey_(token) { return 'S_' + sha_(token).slice(0, 40); }
@@ -141,7 +142,7 @@ function login_(body) {
       audit_(who, 'الحساب اتقفل', LOCK_MIN + ' دقيقة بعد ' + MAX_FAILS + ' محاولات غلط');
       notifyOwner_('🔒 Vento: محاولات دخول غلط', 'الحساب "' + un + '" اتقفل ' + LOCK_MIN + ' دقيقة بعد ' + MAX_FAILS + ' محاولات دخول غلط.\nالجهاز: ' + (REQ_DEV || 'مش معروف') + '\n\nلو مش إنت أو حد من التيم، غيّر الباسورد من تاب "المستخدمين".');
     }
-    return { error: u && !u.active ? 'الحساب ده موقوف' : 'اسم المستخدم أو الباسورد غلط' };
+    return { error: 'اسم المستخدم أو الباسورد غلط' };   // نفس الرسالة دايماً عشان محدش يعرف الاسم موجود ولا لأ
   }
 
   cache.remove(lk);
