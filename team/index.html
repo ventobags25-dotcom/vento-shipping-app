@@ -259,7 +259,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
       if (d.error || !d.token) { if (d.need2fa === false) $('#l-code-f').hidden = true; throw new Error(d.error || 'مقدرناش ندخل'); }
       if (d.trust) ls.set('team.trust', d.trust);
       $('#l-code-f').hidden = true; $('#l-code').value = '';
-      if (d.user && d.user.role && d.user.role !== 'admin') throw new Error('الأبلكيشن ده للمدير بس');
+      if (d.user && d.user.role && d.user.role !== 'admin' && d.user.role !== 'viewer') throw new Error('الأبلكيشن ده للمدير ولصلاحية «مراجعة» بس');
       KEY = d.token; ls.set('team.key', KEY); ls.set('team.api', API); $('#l-p').value = ''; $('#login').hidden = true; msg.textContent = '';
       acct(d.user); run(true);
     } catch (err) { msg.textContent = /fetch|Load failed|NetworkError/i.test(err.message) ? 'مفيش إنترنت أو رابط السكربت غلط' : err.message; if (/HTTP|JSON|Unexpected/.test(err.message)) { API = ''; ls.set('team.api', ''); $('#l-api-f').hidden = false; } }

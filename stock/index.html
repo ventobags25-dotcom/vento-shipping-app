@@ -415,6 +415,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       // المدير من جهاز جديد: الكود اللي اتبعت على الإيميل
       if (d.need2fa) { $('#l-code-f').hidden = false; if (d.msg) $('#l-code-h').textContent = d.msg; $('#l-code').value = ''; $('#l-code').focus(); msg.className = 'msg' + (d.error ? ' err' : ''); msg.textContent = d.error || 'اكتب الكود ودوس دخول'; return; }
       if (d.error || !d.token) { if (d.need2fa === false) $('#l-code-f').hidden = true; throw new Error(d.error || 'مقدرناش ندخل'); }
+      if (d.user && d.user.role === 'viewer') throw new Error('الحساب ده لأبلكيشن مراجعة التيم بس');
       if (d.trust) LS.set('trust', d.trust);
       $('#l-code-f').hidden = true; $('#l-code').value = '';
       KEY = d.token; LS.set('key', KEY); $('#l-p').value = ''; $('#l-p').type = 'password'; $('#l-eye').setAttribute('aria-pressed', 'false'); $('#login').hidden = true; msg.textContent = '';
