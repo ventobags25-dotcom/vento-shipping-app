@@ -103,7 +103,7 @@ function tmOrdersTab_(ss) {
 
 function teamData_(key, p) {
   const u = userOf_(key);
-  if (!u || u.role !== 'admin') throw new Error('unauthorized');
+  if (!u || (u.role !== 'admin' && u.role !== 'viewer')) throw new Error('unauthorized');   // المدير، أو صلاحية «مراجعة» (قراية بس)
   const now = new Date(), cur = Utilities.formatDate(now, TZ, 'yyyy-MM');
   const month = /^\d{4}-\d{2}$/.test(String(p.month || '')) ? String(p.month) : cur;
   const y = +month.slice(0, 4), m = +month.slice(5, 7);

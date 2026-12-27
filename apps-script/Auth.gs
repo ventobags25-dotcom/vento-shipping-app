@@ -27,10 +27,12 @@ const PW_ITER = 2000;                                 // تشفير الباسو
 
 // الجهاز اللي بيكلم السيستم دلوقتي (التطبيق بيبعته مع كل طلب)
 let REQ_DEV = '';
-let REQ_P = {};   // باراميترات الطلب (Team.gs بيستخدمها)
+let REQ_P = {};          // باراميترات الطلب (Team.gs بيستخدمها)
+let REQ_POST = false;   // الطلب بيكتب حاجة؟
 function setReq_(e, body) {
   const p = (e && e.parameter) || {};
   REQ_P = p;
+  REQ_POST = body != null;   // طلب بيكتب حاجة (POST)
   REQ_DEV = String((body && body.dev) || p.dev || '').slice(0, 80);
 }
 
@@ -61,13 +63,19 @@ function pwCheck_(stored, pw) {
 function maskEmail_(e) { e = String(e || ''); const i = e.indexOf('@'); return i > 1 ? e[0] + '***' + e.slice(i - 1) : e; }
 function uname_(s) { return String(s || '').trim().toLowerCase(); }
 
+// صلاحية «مراجعة»: يشوف أبلكيشن مراجعة التيم بس (قراية)، وأي حاجة تانية بترفضه
+const EXTRA_ROLES = { 'مراجعة': 'viewer' };
+function roleOf_(ar) { ar = String(ar || '').trim(); return ROLES[ar] || EXTRA_ROLES[ar] || ''; }
+function viewerOk_() { return !REQ_POST && !!(REQ_P && REQ_P.api === 'alerts' && REQ_P.team && !REQ_P.items); }   // قراية بيانات المراجعة بس
+function gate_(u) { return u && u.role === 'viewer' && !viewerOk_() ? null : u; }
+
 function usersSheet_() { return SpreadsheetApp.getActive().getSheetByName(USERS_TAB); }
 function usersRows_() {
   const sh = usersSheet_();
   if (!sh || sh.getLastRow() < 2) return [];
   const nc = Math.min(U_COLS, sh.getMaxColumns());
   return sh.getRange(2, 1, sh.getLastRow() - 1, nc).getValues().map((r, i) => ({
-    row: i + 2, name: String(r[0]).trim(), roleAr: String(r[1]).trim(), role: ROLES[String(r[1]).trim()] || '',
+    row: i + 2, name: String(r[0]).trim(), roleAr: String(r[1]).trim(), role: roleOf_(r[1]),
     code: String(r[2]).trim(), active: String(r[3]).trim() !== 'لا', uname: uname_(r[4]), newPw: String(r[5] || ''), hash: String(r[6] || ''), email: String(r[7] || '').trim()
   }));
 }
@@ -104,7 +112,7 @@ function sessionUser_(token) {
   const u = usersRows_().find(x => x.uname === s.u);
   // الحساب اتقفل، أو الصلاحية اتشالت، أو الباسورد اتغيّر → الجلسة تقف
   if (!u || !u.active || !u.role || sha_(u.hash).slice(0, 10) !== s.h) return null;
-  return { name: u.name || u.uname, role: u.role, uname: u.uname };
+  return gate_({ name: u.name || u.uname, role: u.role, uname: u.uname });
 }
 
 function cleanSessions_() {
@@ -126,7 +134,7 @@ function userOf_(key) {
   if (key === String(getSetting_('DASHBOARD_KEY'))) u = { name: 'المدير', role: 'admin', uname: '(الكود القديم)' };
   else {
     const r = usersRows_().find(x => x.code && x.code === key && x.active && x.role);
-    if (r) u = { name: r.name, role: r.role, uname: '(الكود القديم)' };
+    if (r && r.role !== 'viewer') u = { name: r.name, role: r.role, uname: '(الكود القديم)' };
   }
   if (u) auditOnce_(u, 'دخول بالكود القديم', 'لسه مش داخل باسم المستخدم والباسورد', 360);
   return u;
@@ -269,7 +277,7 @@ function protectOwnerOnly_(sh, desc) {
 function audit_(u, action, details) {
   try {
     const sh = auditSheet_();
-    const roleAr = Object.keys(ROLES).find(k => ROLES[k] === (u && u.role)) || '';
+    const roleAr = Object.keys(ROLES).find(k => ROLES[k] === (u && u.role)) || Object.keys(EXTRA_ROLES).find(k => EXTRA_ROLES[k] === (u && u.role)) || '';
     sh.appendRow([new Date(), (u && u.name) || '', (u && u.uname) || '', roleAr, action, String(details || '').slice(0, 500), REQ_DEV]);
   } catch (e) { log_('audit', '', String(e.message || e)); }
 }
