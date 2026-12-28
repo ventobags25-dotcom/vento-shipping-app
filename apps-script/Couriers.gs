@@ -191,6 +191,7 @@ function curSyncRun() {
   try { curEnsureTrigger_(); } catch (e) { log_('couriers', '', 'Trigger: ' + (e.message || e)); }
   try { curCatchBosta_(); } catch (e) { log_('sync', '', 'Catch-up: ' + (e.message || e)); }
   try { curSync_(false); } catch (e) { log_('couriers', '', String(e.message || e)); }
+  try { if (typeof relinkRun_ === 'function') relinkRun_(); } catch (e) { log_('relink', '', String(e.message || e)); }   // Relink.gs
 }
 
 // أول مرة بعد التحديث: يغيّر ميعاد المزامنة من كل ٣٠ دقيقة لكل ١٠ لوحده (من غير ما حد يشغّل حاجة)
@@ -246,6 +247,8 @@ function curSync_(force) {
         x.order = o.name + ' صف ' + (r + 2);
         ex[r][0] = x.cur; ex[r][1] = x.st || 'لسه';
         if (x.kind === 'review') return;
+        // رجع من المندوب واتشحن تاني ببوسطة: بوسطة هي اللي بتحدد حالة التسليم من هنا ورايح
+        if (x.isRet && c.tn && c.bstate && String(row[c.tn - 1] || '').trim() && (typeof bostaActive_ !== 'function' || bostaActive_(row[c.bstate - 1]))) return;
         const set = (col, label) => {
           if (!col || !label) return;
           const cur = row[col - 1], nc = norm_(cur);
