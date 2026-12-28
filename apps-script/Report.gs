@@ -19,20 +19,17 @@ const REP_EVERY_H = 2;
 
 function reportNow() {
   const r = reportRun();
+  console.log('التقرير: ' + r.url + ' · أوردرات ' + r.rows + ' · اتشحن ' + r.shipped + ' · اتسلم ' + r.delivered + ' · اترفض ' + r.refused + ' · مرتجع لسه ماوصلش ' + r.retWait);
   try { SpreadsheetApp.getUi().alert('✅ اتحدّث التقرير\n\n' + r.url + '\n\nاتشحن: ' + r.shipped + ' · اتسلم: ' + r.delivered + ' · اترفض: ' + r.refused + ' · مرتجع لسه ماوصلش: ' + r.retWait); } catch (e) {}
   return r;
 }
 
 function reportRun() {
   repEnsureTrigger_();
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return { busy: true };
-  let files, recs;
-  try {
-    files = monthFiles_().map(f => loadOrders_(SpreadsheetApp.openById(f.getId()))).filter(Boolean);
-    recs = curRead_();
-    curMatch_(files, recs);
-  } finally { lock.releaseLock(); }
+  // قراية بس (مش بيكتب في شيتات الأوردرات)، فمش محتاج يستنى المزامنة التانية تخلص
+  const files = monthFiles_().map(f => loadOrders_(SpreadsheetApp.openById(f.getId()))).filter(Boolean);
+  const recs = curRead_();
+  curMatch_(files, recs);
   const o = files.find(f => f.name === REP_MONTH);
   if (!o) throw new Error('مش لاقي شيت ' + REP_MONTH);
   const bd = loadBData_();
@@ -189,6 +186,7 @@ function repWrite_(rows) {
   const s1 = ss.getSheetByName('Sheet1') || ss.getSheetByName('ورقة1');
   if (s1 && ss.getSheets().length > 1) ss.deleteSheet(s1);
 
+  log_('report', '', 'اتحدّث: ' + rows.length + ' أوردر · ' + ss.getUrl());
   return {
     url: ss.getUrl(), rows: rows.length, shipped: count(shipped), delivered: count(x => x.group === 'delivered' || x.group === 'partial'),
     refused: count(G('refused')), retWait: count(x => x.group === 'refused' && x.ret !== 'وصل')
