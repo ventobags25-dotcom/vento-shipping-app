@@ -167,7 +167,16 @@ function curMatch_(files, recs) {
       if (used.has(key)) return;
       const c = h.o.cols, row = h.o.data[h.r];
       let best = null;
-      curOD_(row[c.date - 1]).forEach(od => { const g = (acc.getTime() - od.getTime()) / DAY; if (g >= -1.5 && g <= 15 && (best === null || Math.abs(g) < Math.abs(best))) best = g; });
+      const ods = curOD_(row[c.date - 1]);
+      ods.forEach(od => { const g = (acc.getTime() - od.getTime()) / DAY; if (g >= -1.5 && g <= 15 && (best === null || Math.abs(g) < Math.abs(best))) best = g; });
+      // تاريخ الأوردر فاضي في الشيت: بيتربط بالموبايل لو الطرد اتقبل في نفس شهر الشيت، بس بأولوية أقل من أي أوردر بتاريخ
+      if (best === null && !ods.length) {
+        const m = String(h.o.name || '').split('-');
+        if (m.length === 3) {
+          const ms = new Date(+m[2], +m[1] - 1, 1).getTime(), me = new Date(+m[2], +m[1], 1).getTime();
+          if (acc.getTime() >= ms - 5 * DAY && acc.getTime() < me + 5 * DAY) best = 4;
+        }
+      }
       if (best === null) return;
       const office = isOffice_(h.o, row) ? 0 : 1.5;
       const total = c.total ? num_(row[c.total - 1]) : 0;
