@@ -40,12 +40,84 @@ function reportRun() {
   const byRow = {};
   recs.forEach(x => { if (x.hit && x.hit.o === o) byRow[x.hit.r] = x; });
 
+  const m = REP_MONTH.split('-'), m0 = new Date(+m[2], +m[1] - 1, 1).getTime(), m1 = new Date(+m[2], +m[1], 1).getTime();
+  repCurByPhone_(o, recs, byRow, m0 - 5 * DAY);
+
   const rows = [];
   o.data.forEach((row, r) => {
     if (!String(row[c.cust - 1] || '').trim() && !phone_(row[c.phone - 1])) return;   // صف فاضي
-    rows.push(repClassify_(o, row, r, ex, bd, byRow[r], done));
+    const x = repClassify_(o, row, r, ex, bd, byRow[r], done);
+    x._r = r; rows.push(x);
   });
+  repBostaByPhone_(o, rows, ex, bd, byRow, done, m0, m1);
+  rows.forEach(x => { delete x._r; });
   return repWrite_(rows);
+}
+
+// أوردر تاريخه فاضي في الشيت: ربط المناديب بالتاريخ بيفشل، فنربطه بالموبايل بس
+// لو فيه طرد واحد بس مش متربط بنفس الموبايل وصف واحد بس من غير تاريخ.
+function repCurByPhone_(o, recs, byRow, cut) {
+  const c = o.cols, rowsBy = {}, recsBy = {};
+  o.data.forEach((row, r) => {
+    if (byRow[r] || dates_(row[c.date - 1]).length) return;
+    [...new Set([phone_(row[c.phone - 1]), c.phone2 ? phone_(row[c.phone2 - 1]) : ''].filter(Boolean))].forEach(p => { (rowsBy[p] = rowsBy[p] || []).push(r); });
+  });
+  recs.forEach(x => {
+    if (x.hit || !x.phone) return;
+    const acc = curD_(x.acc);
+    if (!acc || acc.getTime() < cut) return;
+    (recsBy[x.phone] = recsBy[x.phone] || []).push(x);
+  });
+  Object.keys(rowsBy).forEach(p => {
+    const rs = [...new Set(rowsBy[p])], xs = recsBy[p] || [];
+    if (rs.length !== 1 || xs.length !== 1) return;
+    byRow[rs[0]] = xs[0]; xs[0].hit = { o: o, r: rs[0] }; xs[0].byPhone = true;
+  });
+}
+
+// أوردر مفيش له شحنة: يمكن البوليصة اتطبعت تاني برقم جديد ومااتكتبتش في الشيت.
+// بندوّر عند بوسطة بالموبايل، ونربط بس لو فيه شحنة واحدة شغالة ومش متربطة بأوردر تاني.
+function repBostaByPhone_(o, rows, ex, bd, byRow, done, m0, m1) {
+  const c = o.cols, used = {}, linked = {};
+  o.data.forEach(row => { const t = String(row[c.tn - 1] || '').trim(); if (t) used[t] = true; });
+  rows.forEach(x => {
+    if (x.carrier && !(x.group === 'review' && !x.ref)) return;
+    if (x.group === 'cancelled' || !x.phone) return;
+    const row = o.data[x._r];
+    const ods = dates_(row[c.date - 1]);
+    const phones = [...new Set([x.phone, c.phone2 ? phone_(row[c.phone2 - 1]) : ''].filter(Boolean))];
+    let list = [];
+    try { phones.forEach(p => { const j = bosta_('post', '/deliveries/search', { mobilePhones: ['0' + p], limit: 50, page: 1 }); list = list.concat((j.data && j.data.deliveries) || []); }); }
+    catch (e) { log_('report', '', 'صف ' + x.row + ': ' + (e.message || e)); return; }
+    const seen = {};
+    const cands = list.filter(d => {
+      const tn = String(d.trackingNumber || '');
+      if (!tn || seen[tn] || used[tn]) return false;
+      seen[tn] = true;
+      const ty = d.type && d.type.value;
+      if (ty !== 'Send' && ty !== 'Return to Origin') return false;
+      if (!bostaActive_(d.state && d.state.value)) return false;
+      const t = Number(d.creationTimestamp) || new Date(d.createdAt).getTime();
+      return ods.length ? ods.some(od => { const g = (t - od.getTime()) / DAY; return g >= -1.5 && g <= 20; }) : t >= m0 - 5 * DAY && t < m1 + 5 * DAY;
+    });
+    const free = cands.filter(d => !linked[d.trackingNumber]);
+    if (free.length === 1) {
+      const d = free[0], tn = String(d.trackingNumber), old = String(row[c.tn - 1] || '').trim();
+      const b = [tn, d.type.value, Number(d.state.code), d.state.value, num_(d.cod), d.createdAt, '', '', '', '', '', d.updatedAt || ''];
+      const alt = { idx: {}, rows: [b] }; alt.idx[tn] = 0;
+      const copy = row.slice(); copy[c.tn - 1] = tn;
+      const y = repClassify_(o, copy, x._r, ex, alt, byRow[x._r], done);
+      y._r = x._r; y.fix = true;
+      y.note = (old ? 'البوليصة اللي في الشيت (' + old + ') مش هي، ' : 'مفيش بوليصة في الشيت، ') + 'الشحنة الحقيقية عند بوسطة ' + tn + ' · صلّحها في الشيت' + (y.note ? ' · ' + y.note : '');
+      Object.assign(x, y);
+      linked[tn] = x.row;
+    } else if (free.length > 1) {
+      x.fix = true; x.note = (x.note ? x.note + ' · ' : '') + 'فيه ' + free.length + ' شحنات بوسطة بنفس الموبايل ومش عارف أنهي بتاعته';
+    } else if (cands.length) {
+      x.group = 'review'; x.status = 'محتاج مراجعة'; x.fix = true;
+      x.note = 'نفس شحنة بوسطة ' + cands[0].trackingNumber + ' متربطة بصف ' + linked[cands[0].trackingNumber] + ' · غالباً الأوردر متكرر';
+    }
+  });
 }
 
 // ---------- تصنيف الأوردر ----------
@@ -82,6 +154,7 @@ function repClassify_(o, row, r, ex, bd, rec, done) {
     else { out.group = 'transit'; out.status = bCode === 47 ? 'في الطريق (فيه مشكلة عند بوسطة)' : bCode === 41 ? 'في الطريق (خارج مع مندوب بوسطة)' : 'في الطريق'; }
   } else if (rec) {
     out.carrier = 'مندوب'; out.ref = 'CUR' + rec.code; out.origin = rec.st + (rec.cur ? ' · ' + rec.cur : '');
+    if (rec.byPhone) out.fix = true;
     const arrived = rec.got;
     if (rec.kind === 'delivered') { out.group = 'delivered'; out.status = 'اتسلم'; out.cod = rec.cod; }
     else if (rec.kind === 'partial') { out.group = 'partial'; out.status = 'اتسلم جزء'; out.cod = rec.cod; out.ret = arrived ? 'وصل' : 'لسه ماوصلش'; out.retAt = rec.retAt || ''; out.confirmed = done['CUR' + rec.code] ? 'أيوه' : ''; }
@@ -89,6 +162,7 @@ function repClassify_(o, row, r, ex, bd, rec, done) {
     else if (rec.kind === 'exchange') { out.group = 'delivered'; out.status = 'اتسلم (استبدال)'; out.cod = rec.cod; }
     else if (rec.kind === 'open') { out.group = 'transit'; out.status = 'مع المندوب'; }
     else { out.group = 'review'; out.status = 'محتاج مراجعة'; out.note = rec.why || ''; }
+    if (rec.byPhone) out.note = 'تاريخ الأوردر فاضي في الشيت، اتربط بالمندوب بالموبايل بس' + (out.note ? ' · ' + out.note : '');
   } else if (String(row[ex[1] - 1] || '').trim()) {
     out.carrier = 'مندوب'; out.origin = String(row[ex[1] - 1]) + (row[ex[0] - 1] ? ' · ' + row[ex[0] - 1] : '');
     out.group = 'review'; out.status = 'محتاج مراجعة'; out.note = 'حالة المندوب مكتوبة في الشيت بس الطرد مش لاقيه في شيت المناديب';
@@ -139,6 +213,7 @@ function repWrite_(rows) {
   S.push(['كل الأوردرات في شيت ديسمبر', '', '', rows.length]);
   S.push(['اتلغى قبل الشحن', '', '', count(G('cancelled'))]);
   S.push(['لسه ما اتشحنش', '', '', count(G('notShipped'))]);
+  S.push(['محتاج مراجعة (مفيش شحنة لاقيها)', '', '', count(x => x.group === 'review' && !x.carrier)]);
   S.push(['', '', '', '']);
   line('اتشحن', shipped);
   line('  اتسلم', x => x.group === 'delivered');
@@ -162,6 +237,7 @@ function repWrite_(rows) {
   S.push(['', '', '', '']);
   S.push(['مرتجعات وصلت والمخزن لسه ما أكّدش استلامها', '', '', count(x => x.ret === 'وصل' && !x.confirmed)]);
   S.push(['الأوردرات اللي حالة التسليم في الشيت مختلفة عن شركة الشحن', '', '', count(x => x.match === 'مختلف')]);
+  S.push(['أوردرات البوليصة أو التاريخ فيها غلط في الشيت (اتصلّحت في التقرير بس)', '', '', count(x => x.fix && x.group !== 'review')]);
 
   let sh = repTab_(ss, 'الملخص', 0);
   sh.getRange(1, 1, S.length, 4).setValues(S);
@@ -182,7 +258,7 @@ function repWrite_(rows) {
   tab('مرتجعات لسه ماوصلتش', 2, rows.filter(x => x.ret === 'لسه ماوصلش'));
   tab('مرتجعات وصلت', 3, rows.filter(x => x.ret === 'وصل'));
   tab('لسه في الطريق', 4, rows.filter(x => x.group === 'transit'));
-  tab('محتاج مراجعة', 5, rows.filter(x => x.group === 'review' || x.match === 'مختلف'));
+  tab('محتاج مراجعة', 5, rows.filter(x => x.group === 'review' || x.match === 'مختلف' || x.fix));
   const s1 = ss.getSheetByName('Sheet1') || ss.getSheetByName('ورقة1');
   if (s1 && ss.getSheets().length > 1) ss.deleteSheet(s1);
 
