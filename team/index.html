@@ -280,7 +280,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
     return d;
   }
   const normOrders = list => (list || []).map(o => ({ id: o.legacyResourceId, name: o.name, at: Date.parse(o.createdAt), src: o.sourceName === 'web' ? 'web' : o.sourceName === 'shopify_draft_order' ? 'draft' : (o.sourceName || 'other'),
-      cancelled: !!o.cancelledAt, total: +o.totalPriceSet.shopMoney.amount, ship: o.totalShippingPriceSet ? +o.totalShippingPriceSet.shopMoney.amount : null, phone: TeamAudit.phone(o.shippingAddress && o.shippingAddress.phone),
+      cancelled: !!o.cancelledAt, total: +(o.currentTotalPriceSet || o.totalPriceSet).shopMoney.amount, ship: (o.currentShippingPriceSet || o.totalShippingPriceSet) ? +(o.currentShippingPriceSet || o.totalShippingPriceSet).shopMoney.amount : null, phone: TeamAudit.phone(o.shippingAddress && o.shippingAddress.phone),
       cust: (o.shippingAddress && o.shippingAddress.name) || (o.customer && o.customer.displayName) || '', url: `https://admin.shopify.com/store/${SHOP}/orders/${o.legacyResourceId}` }));
   const normDrafts = list => (list || []).map(d => ({ id: d.legacyResourceId, name: d.name, at: Date.parse(d.createdAt), status: d.status, total: +d.totalPriceSet.shopMoney.amount,
       phone: TeamAudit.phone((d.shippingAddress && d.shippingAddress.phone) || (d.customer && d.customer.defaultPhoneNumber && d.customer.defaultPhoneNumber.phoneNumber)),
