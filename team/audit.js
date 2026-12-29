@@ -232,20 +232,20 @@
         const reship = o.cancelled && r.delivered && (rowsByOrder[o.id] || []).some(x => x !== r && (x.refused || x.cancelled) && !otherCust(x, r));
         if (reship) add('mid', 'cancel', Object.assign({}, base, { title: 'اتشحن تاني واتسلم بس الأوردر ملغي على شوبيفاي', detail: 'أول مرة اترفض واتلغى، واتشحن تاني بنفس الأوردر واتسلم. البيعة دي مش محسوبة في مبيعات شوبيفاي' }));
         else if (o.cancelled && r.delivered) add('high', 'cancel', Object.assign({}, base, { title: 'اتسلم للعميل بس ملغي على شوبيفاي', detail: 'الشيت: ' + (r.del || '—') + ' · شوبيفاي: ملغي. ممكن يكون اتلغى أوردر غلط' }));
-        else if (o.cancelled && !r.cancelled && !r.refused) add('high', 'cancel', Object.assign({}, base, { title: 'ملغي على شوبيفاي والشيت مش مكتوب فيه إلغاء', detail: 'الشيت: ' + ([r.del, r.st].filter(Boolean).join(' · ') || 'فاضي') }));
+        else if (o.cancelled && !r.cancelled && !r.refused && !/رفض/.test(r.reason)) add('high', 'cancel', Object.assign({}, base, { title: 'ملغي على شوبيفاي والشيت مش مكتوب فيه إلغاء', detail: 'الشيت: ' + ([r.del, r.st].filter(Boolean).join(' · ') || 'فاضي') }));
         else if (!o.cancelled && (r.cancelled || r.refused) && !r.delivered) add('mid', 'cancel', Object.assign({}, base, { title: 'ملغي في الشيت ولسه شغال على شوبيفاي', detail: 'لازم يتلغي على الويب سايت كمان عشان المخزون والتقارير' }));
         // بنقارن تمن المنتجات (من غير الشحن، لإن الشحن بيختلف حسب المحافظة). التسليم الجزئي والملغي والمرفوض مش بنقارنهم
         const shopGoods = o.ship != null ? o.total - o.ship : null;
-        if (!(r.cancelled || r.refused || r.partial || r.exchange || o.cancelled)) {
+        if (!(r.cancelled || r.refused || r.partial || r.exchange || o.cancelled || inReturns(r.phone, r.name))) {   // الاستبدال المتسجل في «شيت المرتجع» بيغيّر المبلغ
           if (shopGoods != null && r.cost != null) { if (Math.abs(shopGoods - r.cost) > 1) add('mid', 'money', Object.assign({}, base, { title: 'تمن المنتجات في الشيت غير شوبيفاي', detail: 'الشيت ' + r.cost + ' · شوبيفاي ' + Math.round(shopGoods * 100) / 100 + (r.cost < shopGoods ? ' · ممكن يكون فيه منتج ناقص أو خصم' : ' · الشيت أكتر') + noteOf(r), amount: r.cost - shopGoods })); }
           else if (o.total != null && r.total != null && Math.abs(o.total - r.total) > 1) add('mid', 'money', Object.assign({}, base, { title: 'الإجمالي في الشيت غير شوبيفاي', detail: 'الشيت ' + r.total + ' · شوبيفاي ' + o.total + noteOf(r), amount: r.total - o.total }));
         }
-      } else if (d && !(r.cancelled || r.refused || r.partial || r.exchange) && d.total != null && r.total != null && Math.abs(d.total - r.total) > 1) {
+      } else if (d && !(r.cancelled || r.refused || r.partial || r.exchange || inReturns(r.phone, r.name)) && d.total != null && r.total != null && Math.abs(d.total - r.total) > 1) {
         add('mid', 'money', Object.assign({}, base, { title: 'الإجمالي في الشيت غير الدرافت', detail: 'الشيت ' + r.total + ' · الدرافت ' + d.total + noteOf(r), amount: r.total - d.total }));
       }
 
       // اتأكد واتشحن؟
-      const shipped = r.tns.length > 0 || !!r.cur || !!r.curSt || !!r.bostaTn;   // حالة المندوب لوحدها كفاية: الطرد عند المناديب ولسه ما اتعيّنلوش مندوب
+      const shipped = r.tns.length > 0 || !!r.cur || !!r.curSt || !!r.bostaTn || /اوبر|أوبر|uber/i.test(r.note);   // حالة المندوب لوحدها كفاية، و«اتشحن اوبر» في الملاحظات كمان
       const closed = r.cancelled || r.refused || r.noAnswer || r.postponed || (o && o.cancelled);
       const noteCancel = /بيكنسل|كنسل|cancel|عايز(ه|ة)?\s*يلغ|هيلغ/i.test(r.note);
       if (!closed && !shipped && noteCancel) add('mid', 'cancel', Object.assign({}, base, { title: 'الملاحظة بتقول العميل بيكنسل والحالة مش متغيرة', detail: 'لو اتلغى فعلاً اكتب إلغاء في الشيت والغيه على شوبيفاي' + noteOf(r) }));

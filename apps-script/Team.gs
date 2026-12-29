@@ -132,9 +132,10 @@ function teamData_(key, p) {
   // شوبيفاي: من ٢٠ يوم قبل الشهر لحد ٥ أيام بعده (تاريخ بس، شوبيفاي مش بيقبل الساعة في البحث)
   const day = d => Utilities.formatDate(d, 'UTC', 'yyyy-MM-dd');
   const from = new Date(Date.UTC(y, m - 1, 1) - 20 * 864e5), to = new Date(Math.min(Date.UTC(y, m, 1) + 5 * 864e5, now.getTime() + 864e5));
+  // current…: المبلغ بعد تعديل الأوردر على الموقع (شيل منتج أو تغيير الكمية)، مش المبلغ اللي العميل طلب بيه أول مرة
   // اسم العميل وموبايله (بيانات عملاء محمية) محتاجين خطة Grow أو أعلى. لو شوبيفاي رفضهم بنكمّل من غيرهم
   const PII_O = ' shippingAddress { name phone } customer { displayName }', PII_D = ' shippingAddress { name phone } customer { displayName defaultPhoneNumber { phoneNumber } }';
-  const base_O = 'legacyResourceId name createdAt sourceName cancelledAt totalPriceSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } }';
+  const base_O = 'legacyResourceId name createdAt sourceName cancelledAt totalPriceSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } } currentTotalPriceSet { shopMoney { amount } } currentShippingPriceSet { shopMoney { amount } }';
   const base_D = 'legacyResourceId name status createdAt totalPriceSet { shopMoney { amount } } order { legacyResourceId }';
   const fO = 'created_at:>=' + day(from) + ' created_at:<' + day(to), fD = 'created_at:>=' + day(from);
   const withPii = (fields, pii, filter, kind) => {
