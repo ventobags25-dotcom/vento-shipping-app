@@ -176,7 +176,11 @@ function returnsFor_(u, ss, d) {
     const b = retBosta_(), cu = retCur_(), dn = retDone_(ss);
     // اللي المندوب طالع بيه النهارده بيتحسب مع اللي وصل، عشان تقدر تدوس «استلمت» أول ما يسلّمه
     const today = b.coming.filter(r => r.today);
-    b.arrived = b.arrived.concat(today, cu.arrived); b.coming = b.coming.filter(r => !r.today).concat(cu.coming);
+    b.arrived = b.arrived.concat(today); b.coming = b.coming.filter(r => !r.today);
+    // مرتجعات المناديب مش بتظهر لوحدها: العامل بيدوّر بالاسم أو الموبايل على اللي وصل فعلاً ويستلمه
+    const cur = cu.arrived.concat(cu.coming).filter(r => !dn.done[r.tn]).map(r => Object.assign({}, r, { lines: retParse_(r.desc, byCode) }));
+    // المناديب قالوا سلّموه من أكتر من يومين ولسه مادخلش المخزن (للمدير)
+    const curLate = u.role === 'admin' ? cur.filter(r => r.got && r.gotAt && Date.now() - new Date(r.gotAt).getTime() >= 2 * DAY) : [];
     // المرتجعات اليومية بس: اللي جاي مع المندوب النهارده أو اللي وصل النهارده (القديم ما بيظهرش)
     const tday = retDay_(Date.now());
     const arrived = b.arrived.filter(r => !dn.done[r.tn] && (r.today || (r.at && retDay_(r.at) === tday))).map(r => {
@@ -185,7 +189,7 @@ function returnsFor_(u, ss, d) {
     });
     let otp = null;
     try { otp = typeof returnOtp_ === 'function' ? returnOtp_() : null; } catch (e) {}
-    return { arrived: arrived, coming: withLines(b.coming), recent: dn.recent, canResolve: u.role === 'admin', otp: otp };
+    return { arrived: arrived, coming: withLines(b.coming), cur: cur, curLate: curLate, recent: dn.recent, canResolve: u.role === 'admin', otp: otp };
   } catch (e) {
     log_('returns', '', String(e.message || e));
     return { error: String(e.message || e) };
@@ -221,9 +225,9 @@ function returnConfirm_(u, ss, body) {
   const tn = String(body.tn || '').trim();
   const d = stockRead_(ss), dn = retDone_(ss);
   if (dn.done[tn]) return { error: 'المرتجع ده اتسجل قبل كده' };
-  const r = (returnsFor_(u, ss, d) || {}).arrived;
-  const rec = (r || []).find(x => x.tn === tn);
-  if (!rec) return { error: 'المرتجع ده مش في قايمة اللي وصلوا' };
+  const all = returnsFor_(u, ss, d) || {};
+  const rec = (all.arrived || []).concat(all.cur || []).find(x => x.tn === tn);
+  if (!rec) return { error: 'المرتجع ده مش في قايمة المرتجعات المفتوحة' };
   const got = Array.isArray(body.got) ? body.got : [], pick = body.pick || {}, note = String(body.note || '').slice(0, 300);
   // المدير: مرتجع قديم اتستلم قبل السيستم → يختفي من غير ما يدخل المخزن تاني
   if (body.old) {
