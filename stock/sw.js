@@ -1,5 +1,5 @@
 // Service worker لتطبيق المخزن: يفتح بسرعة وحتى من غير نت
-const CACHE = 'vento-stock-v5';
+const CACHE = 'vento-stock-v6';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

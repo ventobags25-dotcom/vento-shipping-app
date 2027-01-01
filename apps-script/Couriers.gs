@@ -330,9 +330,9 @@ function curState_(recs, review) {
     if (x.kind === 'open' && acc && today - acc.getTime() >= late * DAY) st.late.push(Object.assign(lite(x), { age: Math.floor((today - acc.getTime()) / DAY) }));
     const ex = curD_(x.exec || x.dlv || x.acc);
     if ((x.kind === 'refused' || x.kind === 'partial') && ex && today - ex.getTime() <= 3 * DAY) st.refused.push(lite(x));
-    // المرتجعات: اللي لسه مع المندوب، واللي اتسلمت لنا آخر ١٤ يوم
+    // المرتجعات: اللي لسه مع المندوب، واللي المناديب قالوا سلّموها آخر ٣٠ يوم (المخزن بيدوّر عليها بالاسم أو الموبايل)
     const rd = curD_(x.retAt || x.exec || x.acc);
-    if ((x.kind === 'refused' || x.kind === 'partial' || x.kind === 'exchange') && x.isRet && acc && today - acc.getTime() <= 60 * DAY && (!x.got || (rd && today - rd.getTime() <= 14 * DAY))) st.rets.push(lite(x));
+    if ((x.kind === 'refused' || x.kind === 'partial' || x.kind === 'exchange') && x.isRet && acc && today - acc.getTime() <= 60 * DAY && (!x.got || (rd && today - rd.getTime() <= 30 * DAY))) st.rets.push(lite(x));
   });
   st.late.sort((a, b) => b.age - a.age);
   st.money = curMoney_(recs);
@@ -525,10 +525,12 @@ function curReturns_() {
   const type = x => x.kind === 'partial' ? 'مرتجع جزء · مندوب' : x.kind === 'exchange' ? 'استبدال · مندوب' : 'مرتجع · مندوب';
   st.rets.forEach(x => {
     const tn = 'CUR' + x.code;
-    if (x.got) {
-      if (!(tn in seen)) { seen[tn] = first ? 0 : now; dirty = true; }
-      if (seen[tn] >= from) arrived.push({ tn: tn, type: type(x), customer: x.name, at: new Date(seen[tn]).toISOString(), desc: x.desc, count: 0 });
-    } else coming.push({ tn: tn, type: type(x), customer: x.name, state: (x.st || '') + (x.cur ? ' · ' + x.cur : ''), desc: x.desc, count: 0 });
+    if (x.got && !(tn in seen)) { seen[tn] = first ? 0 : now; dirty = true; }
+    // كل مرتجع مندوب مفتوح بيروح للتطبيق: العامل بيدوّر عليه بالاسم أو الموبايل ويستلمه لما يوصل فعلاً
+    const r = { tn: tn, type: type(x), customer: x.name, phone: x.phone || '', acc: x.acc || '', cur: x.cur || '',
+      state: (x.st || '') + (x.cur ? ' · ' + x.cur : ''), desc: x.desc, count: 0, got: !!x.got,
+      gotAt: x.got && seen[tn] ? new Date(seen[tn]).toISOString() : '', retAt: x.retAt || '' };
+    (x.got ? arrived : coming).push(r);
   });
   if (dirty) {
     const keep = {}; Object.keys(seen).slice(-400).forEach(k => { keep[k] = seen[k]; });
