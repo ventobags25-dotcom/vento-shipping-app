@@ -1093,6 +1093,9 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       { tn: '7302200019', type: 'استرجاع من العميل', customer: 'يوسف خالد', at: new Date().toISOString(), count: 3, lines: [{ text: 'AOLONG Mini Crossbody 2# SKU 5043#', v: (STK.d.items[1] || {}).v || '5043 2#', code: '5043', color: '2#' }, { text: 'Modern Backpack Kipling', v: '', why: 'مفيش كود في الوصف' }] }],
       coming: [{ tn: '5973745222', type: 'مرتجع', customer: 'Esraa Muhammed', state: 'وصل مخزن بوسطة · فرع خورشيد', why: 'العميل رفض الاستلام', since: '2026-12-12T10:00:00Z', stage: 3, desc: 'AOLONG Printed Backpack Bag 2# 35*25 SKU 0228X', count: 1, lines: [{ text: 'AOLONG Printed Backpack Bag 2# SKU 0228X', v: '0228X 2#' }] },
         { tn: 'CUR569', type: 'مرتجع مندوب', customer: 'غاده يسرى', state: 'مرتجع مع الراسل · ادم يوسف', desc: '', count: 0, lines: [{ text: 'Kipling Sling 1#', v: '2435 Black' }, { text: 'AOLONG Printed Backpack Bag 2#', v: '0228X 2#' }, { text: 'Modern Backpack', v: '', why: 'مفيش كود' }] }],
+      cur: [{ tn: 'CUR675', type: 'مرتجع · مندوب', customer: 'Farida nabil', phone: '01090002687', acc: '2026-12-24', cur: 'هشام', state: 'مرتجع مع الراسل · هشام', got: true, gotAt: new Date(Date.now() - 3 * 864e5).toISOString(), retAt: '2026-12-28', lines: [{ text: 'AOLONG Printed Mini Crossbody Bag 4# SKU 5043#', v: '5043 4#', code: '5043', color: '4#' }] },
+        { tn: 'CUR613', type: 'مرتجع · مندوب', customer: 'Yassmin صلاح', phone: '01002768263', acc: '2026-12-14', cur: 'سامح مصطفى', state: 'مرتجع مع الراسل', got: false, lines: [{ text: 'Kip. Crossbody bag Light Navy SKU 588', v: '588 Navy', code: '588', color: 'Navy' }] }],
+      curLate: [{ tn: 'CUR675', customer: 'Farida nabil', phone: '01090002687', cur: 'هشام', retAt: '2026-12-28' }],
       recent: [{ tn: '2306239858', type: 'مرتجع', status: 'استلمت كامل', inn: '5043 1#، 5043 2#', out: '', by: 'أحمد', at: new Date().toISOString() }] };
   }
   function renderReturns(){
@@ -1110,9 +1113,37 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       <p class="sub">${a.length ? 'أول ما المندوب يسلّمك: دوس على المرتجع، علّم القطع اللي وصلت سليمة، ودوس «استلمت» عشان تدخل المخزن' : 'مفيش مرتجعات النهارده'}</p>
       ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}" class="${retIsCur(r) ? 'srcc' : 'srcb'}"><div class="who"><b>${retSrc(r)}${retTn(r)} · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small>${retLines(r)}</div><div class="end">${r.today ? '<span class="pill lost">جاي النهارده</span>' : '<span class="pill open">وصل النهارده</span>'}</div></li>`).join('')}</ul>` : ''}
       ${retSplit(c).map(([lbl, q]) => q.length ? `<details><summary>${lbl} · لسه في الطريق (${fmt(q.length)}) · <span class="num">${fmt(retPieces(q).n)}</span> قطعة</summary><ul class="list">${q.map(r => `<li style="cursor:default" class="${retIsCur(r) ? 'srcc' : 'srcb'}"><div class="who"><b>${retSrc(r)}${retTn(r)} · ${esc(r.type)}</b><small style="white-space:normal">${retIsCur(r) ? esc([r.state, r.customer].filter(Boolean).join(' · ')) : `📍 <b>${esc(r.state || '')}</b>${r.customer ? ' · ' + esc(r.customer) : ''}${r.why ? '<br>السبب: ' + esc(r.why) : ''}${r.since ? ' · مرتجع من ' + esc(new Date(r.since).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })) : ''}`}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : '').join('')}
+      ${R.viewOnly ? '' : curBox(R)}
       ${rc.length ? `<details><summary>اتسجلت قريب</summary><ul class="list">${rc.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.status)}</b><small style="white-space:normal">${esc([r.by, r.inn ? 'دخل: ' + r.inn : '', r.out ? 'ما دخلش: ' + r.out : '', r.note].filter(Boolean).join(' · '))}</small></div><div class="end"><small>${when(r.at)}</small></div></li>`).join('')}</ul></details>` : ''}
     </div>`;
+    if (!R.viewOnly) curList(R);
   }
+  // ---------- مرتجعات المناديب: العامل بيدوّر بالاسم أو الموبايل على اللي وصل في إيده ----------
+  const arNorm = t => String(t || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/["'`]/g, '').replace(/\s+/g, ' ').trim();
+  const arDigits = t => String(t || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+  function curFind(R, q){
+    const cu = R.cur || [], dq = arDigits(q), nq = arNorm(q);
+    if (dq.length >= 4 && dq.length >= nq.replace(/\s/g, '').length - 1) return cu.filter(r => arDigits(r.phone).includes(dq.replace(/^0+/, '')));
+    const words = nq.split(' ').filter(w => w.length >= 2);
+    if (!words.length || nq.replace(/\s/g, '').length < 3) return null;
+    return cu.filter(r => { const n = arNorm(r.customer); return words.every(w => n.includes(w)); });
+  }
+  function curList(R){
+    const q = STK.curQ || '', res = q ? curFind(R, q) : null, ul = $('#cur-res'); if (!ul) return;
+    if (res === null) { ul.innerHTML = q ? '<li style="cursor:default"><div class="who"><small>اكتب ٣ حروف من الاسم أو ٤ أرقام من الموبايل على الأقل</small></div></li>' : ''; return; }
+    if (!res.length) { ul.innerHTML = '<li style="cursor:default"><div class="who"><b>مش لاقي مرتجع مندوب مفتوح بالاسم ده</b><small style="white-space:normal">جرّب جزء تاني من الاسم أو الموبايل. لو لسه مش لاقيه، سيب الطرد جنب وكلّم المدير</small></div></li>'; return; }
+    ul.innerHTML = res.slice(0, 20).map(r => `<li data-ret="${esc(r.tn)}" class="srcc"><div class="who"><b>${retSrc(r)}${esc(r.customer || '')} · ${retTn(r)}</b><small style="white-space:normal">${esc([r.phone, r.type, r.state, r.acc ? 'اتقبل ' + r.acc : ''].filter(Boolean).join(' · '))}${r.got ? '' : ' · المندوب لسه مسجله معاه'}</small>${retLines(r)}</div><div class="end"><span class="pill open">استلام</span></div></li>`).join('');
+  }
+  function curBox(R){
+    const cu = R.cur || [], late = R.curLate || [];
+    const lateBox = late.length ? `<details style="margin-top:10px"><summary>⚠️ المناديب قالوا سلّموهم ولسه مادخلوش المخزن (${fmt(late.length)})</summary><ul class="list">${late.map(r => `<li data-ret="${esc(r.tn)}" class="srcc"><div class="who"><b>${esc(r.customer || '')} · ${retTn(r)}</b><small style="white-space:normal">${esc([r.phone, r.cur, r.retAt ? 'المندوب سلّمه ' + r.retAt : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></details>` : '';
+    return `<div style="border-top:1px solid var(--line,#2a2f3a);margin-top:12px;padding-top:12px">
+      <h2 style="font-size:16px;margin:0 0 2px">🛵 استلام مرتجع مندوب</h2>
+      <p class="sub" style="margin:0 0 8px">الطرد وصل في إيدك؟ اكتب اسم العميل أو الموبايل اللي على الطرد واختاره${cu.length ? '' : ' · مفيش مرتجعات مندوب مفتوحة دلوقتي'}</p>
+      <div class="field" style="margin:0"><input type="search" id="cur-q" placeholder="اسم العميل أو رقم الموبايل" autocomplete="off" value="${esc(STK.curQ || '')}"></div>
+      <ul class="list" id="cur-res"></ul>${lateBox}</div>`;
+  }
+  $('#sret').addEventListener('input', e => { if (e.target.id !== 'cur-q') return; STK.curQ = e.target.value; const R = STK.d && (STK.d.returns || STK.retDemo); if (R) curList(R); });
   // القطع اللي في المرتجع: كود ولون، واللي مش متعرف بيبان بالوصف
   function retLines(r){
     const l = r.lines || [];
@@ -1150,12 +1181,12 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if ($('#hret-list')) $('#hret-list').onclick = toStock;
   }
   function openReturn(tn){
-    const R = STK.d && (STK.d.returns || STK.retDemo); const r = R && (R.arrived || []).find(x => x.tn === tn); if (!r) return;
+    const R = STK.d && (STK.d.returns || STK.retDemo); const r = R && (R.arrived || []).concat(R.cur || []).find(x => x.tn === tn); if (!r) return;
     const admin = !!R.canResolve, items = STK.d.items || [];
     const opts = code => { const l = items.filter(i => !code || String(i.code).toUpperCase() === String(code).toUpperCase()); return (l.length ? l : items).map(i => `<option value="${esc(i.v)}">${esc(i.v)} · ${esc(i.name || '')}</option>`).join(''); };
     $('#sheet').innerHTML = `<div class="grab"></div>
       <h2 style="margin:0 0 2px;font-size:17px">مرتجع <span class="num">${esc(r.tn)}</span></h2>
-      <p class="sub" style="margin:0 0 12px">${esc(r.type)} · ${esc(r.customer || '')}</p>
+      <p class="sub" style="margin:0 0 12px">${esc([r.type, r.customer, r.phone, r.cur ? 'المندوب ' + r.cur : ''].filter(Boolean).join(' · '))}</p>
       ${r.mismatch ? `<p class="rwarn">بوسطة كاتبة إن فيه <span class="num">${fmt(r.mismatch)}</span> قطعة، والوصف فيه <span class="num">${fmt(r.lines.length)}</span>. عدّ اللي في الكرتونة كويس.</p>` : ''}
       <p class="sub" style="font-weight:700;margin:0 0 4px">علّم القطع اللي وصلت سليمة:</p>
       ${r.lines.map((l, i) => `<label class="rline"><input type="checkbox" data-i="${i}" ${l.v ? 'checked' : admin ? '' : 'disabled'}><span class="t"><b>${l.v ? esc(l.v) : 'قطعة مش متعرفة'}</b><small>${esc(l.text)}</small>${!l.v ? (admin ? `<small style="color:var(--critical)">${esc(l.why || '')} · اختار الكود واللون الصح:</small><select data-pick="${i}"><option value="">— اختار —</option>${opts(l.code)}</select>` : `<small style="color:var(--critical)">${esc(l.why || '')} · المدير هيختار الكود الصح، سيبها جنب</small>`) : ''}</span></label>`).join('')}
@@ -1171,7 +1202,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'متأكد؟ القطع مش هتدخل المخزن · دوس تاني'; return; }
       b.disabled = true; $('#r-msg').className = 'msg'; $('#r-msg').textContent = 'بنسجّل…';
       try {
-        if (!API) { R.arrived = R.arrived.filter(x => x.tn !== tn); toast('عرض تجريبي: اتقفل ✓'); closeSheet(); renderReturns(); renderHomeRet(); return; }
+        if (!API) { R.arrived = R.arrived.filter(x => x.tn !== tn); R.cur = (R.cur || []).filter(x => x.tn !== tn); toast('عرض تجريبي: اتقفل ✓'); closeSheet(); renderReturns(); renderHomeRet(); return; }
         await stockPost({ op: 'returnConfirm', tn, old: true, got: [], note: $('#r-note').value.trim() });
         closeSheet(); toast('اتقفل من غير ما يدخل المخزن ✓');
       } catch (err) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = err.message; b.disabled = false; b.dataset.sure = ''; }
@@ -1184,8 +1215,9 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       if (n < r.lines.length && !note) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = 'فيه قطع مش متعلّمة: اكتب في الملاحظة إيه اللي حصل'; return; }
       const btn = $('#r-save'); btn.disabled = true; $('#r-msg').className = 'msg'; $('#r-msg').textContent = 'بنسجّل…';
       try {
-        if (!API) { R.arrived = R.arrived.filter(x => x.tn !== tn); toast('عرض تجريبي: اتسجل ✓'); closeSheet(); renderReturns(); renderHomeRet(); return; }
+        if (!API) { R.arrived = R.arrived.filter(x => x.tn !== tn); R.cur = (R.cur || []).filter(x => x.tn !== tn); toast('عرض تجريبي: اتسجل ✓'); closeSheet(); renderReturns(); renderHomeRet(); return; }
         const d = await stockPost({ op: 'returnConfirm', tn, got, pick, note });
+        if (retIsCur(r)) STK.curQ = '';
         closeSheet(); toast(d.added ? 'دخل المخزن ' + d.added + ' قطعة ✓' : 'اتسجل ✓');
       } catch (err) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = err.message; btn.disabled = false; }
     };
