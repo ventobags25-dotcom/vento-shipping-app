@@ -1114,7 +1114,7 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       ${a.length ? `<ul class="list">${a.map(r => `<li data-ret="${esc(r.tn)}" class="${retIsCur(r) ? 'srcc' : 'srcb'}"><div class="who"><b>${retSrc(r)}${retTn(r)} · ${esc(r.type)}</b><small>${esc(r.customer || '')} · <span class="num">${fmt(r.lines.length)}</span> قطعة${r.lines.some(l => !l.v) ? ' · فيها قطعة محتاجة المدير' : ''}</small>${retLines(r)}</div><div class="end">${r.today ? '<span class="pill lost">جاي النهارده</span>' : '<span class="pill open">وصل النهارده</span>'}</div></li>`).join('')}</ul>` : ''}
       ${retSplit(c).map(([lbl, q]) => q.length ? `<details><summary>${lbl} · لسه في الطريق (${fmt(q.length)}) · <span class="num">${fmt(retPieces(q).n)}</span> قطعة</summary><ul class="list">${q.map(r => `<li style="cursor:default" class="${retIsCur(r) ? 'srcc' : 'srcb'}"><div class="who"><b>${retSrc(r)}${retTn(r)} · ${esc(r.type)}</b><small style="white-space:normal">${retIsCur(r) ? esc([r.state, r.customer].filter(Boolean).join(' · ')) : `📍 <b>${esc(r.state || '')}</b>${r.customer ? ' · ' + esc(r.customer) : ''}${r.why ? '<br>السبب: ' + esc(r.why) : ''}${r.since ? ' · مرتجع من ' + esc(new Date(r.since).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })) : ''}`}</small>${retLines(r)}</div></li>`).join('')}</ul></details>` : '').join('')}
       ${R.viewOnly ? '' : curBox(R)}
-      ${rc.length ? `<details><summary>اتسجلت قريب</summary><ul class="list">${rc.map(r => `<li style="cursor:default"><div class="who"><b><span class="num">${esc(r.tn)}</span> · ${esc(r.status)}</b><small style="white-space:normal">${esc([r.by, r.inn ? 'دخل: ' + r.inn : '', r.out ? 'ما دخلش: ' + r.out : '', r.note].filter(Boolean).join(' · '))}</small></div><div class="end"><small>${when(r.at)}</small></div></li>`).join('')}</ul></details>` : ''}
+      ${recentBox(rc)}
     </div>`;
     if (!R.viewOnly) curList(R);
   }
@@ -1132,14 +1132,15 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     const q = STK.curQ || '', res = q ? curFind(R, q) : null, ul = $('#cur-res'); if (!ul) return;
     if (res === null) { ul.innerHTML = q ? '<li style="cursor:default"><div class="who"><small>اكتب ٣ حروف من الاسم أو ٤ أرقام من الموبايل على الأقل</small></div></li>' : ''; return; }
     if (!res.length) { ul.innerHTML = '<li style="cursor:default"><div class="who"><b>مش لاقي مرتجع مندوب مفتوح بالاسم ده</b><small style="white-space:normal">جرّب جزء تاني من الاسم أو الموبايل. لو لسه مش لاقيه، سيب الطرد جنب وكلّم المدير</small></div></li>'; return; }
-    ul.innerHTML = res.slice(0, 20).map(r => `<li data-ret="${esc(r.tn)}" class="srcc"><div class="who"><b>${retSrc(r)}${esc(r.customer || '')} · ${retTn(r)}</b><small style="white-space:normal">${esc([r.phone, r.type, r.state, r.acc ? 'اتقبل ' + r.acc : ''].filter(Boolean).join(' · '))}${r.got ? '' : ' · المندوب لسه مسجله معاه'}</small>${retLines(r)}</div><div class="end"><span class="pill open">استلام</span></div></li>`).join('');
+    const doneLi = r => `<li style="cursor:default"><div class="who"><b>✅ ${esc(r.customer || '')} · <span class="num">${esc(r.tn)}</span></b><small style="white-space:normal">اتستلم ${esc(rWhen(r.done.at))} · ${esc(r.done.by || '')}${r.done.inn ? ' · دخل: ' + esc(r.done.inn) : ''}${r.done.out ? ' · مادخلش: ' + esc(r.done.out) : ''}</small></div><div class="end"><span class="pill" style="background:rgba(22,163,74,.14);color:#16a34a">اتستلم</span></div></li>`;
+    ul.innerHTML = res.slice(0, 20).map(r => r.done ? doneLi(r) : `<li data-ret="${esc(r.tn)}" class="srcc"><div class="who"><b>${retSrc(r)}${esc(r.customer || '')} · ${retTn(r)}</b><small style="white-space:normal">${esc([r.phone, r.type, r.state, r.acc ? 'اتقبل ' + r.acc : ''].filter(Boolean).join(' · '))}${r.got ? '' : ' · المندوب لسه مسجله معاه'}</small>${retLines(r)}</div><div class="end"><span class="pill open">استلام</span></div></li>`).join('');
   }
   function curBox(R){
     const cu = R.cur || [], late = R.curLate || [];
     const lateBox = late.length ? `<details style="margin-top:10px"><summary>⚠️ المناديب قالوا سلّموهم ولسه مادخلوش المخزن (${fmt(late.length)})</summary><ul class="list">${late.map(r => `<li data-ret="${esc(r.tn)}" class="srcc"><div class="who"><b>${esc(r.customer || '')} · ${retTn(r)}</b><small style="white-space:normal">${esc([r.phone, r.cur, r.retAt ? 'المندوب سلّمه ' + r.retAt : ''].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ul></details>` : '';
     return `<div style="border-top:1px solid var(--line,#2a2f3a);margin-top:12px;padding-top:12px">
       <h2 style="font-size:16px;margin:0 0 2px">🛵 استلام مرتجع مندوب</h2>
-      <p class="sub" style="margin:0 0 8px">الطرد وصل في إيدك؟ اكتب اسم العميل أو الموبايل اللي على الطرد واختاره${cu.length ? '' : ' · مفيش مرتجعات مندوب مفتوحة دلوقتي'}</p>
+      <p class="sub" style="margin:0 0 8px">الطرد وصل في إيدك؟ اكتب اسم العميل أو الموبايل اللي على الطرد واختاره${cu.some(r => !r.done) ? '' : ' · مفيش مرتجعات مندوب مفتوحة دلوقتي'}</p>
       <div class="field" style="margin:0"><input type="search" id="cur-q" placeholder="اسم العميل أو رقم الموبايل" autocomplete="off" value="${esc(STK.curQ || '')}"></div>
       <ul class="list" id="cur-res"></ul>${lateBox}</div>`;
   }
@@ -1180,6 +1181,34 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
     if ($('#hret-today')) $('#hret-today').onclick = toStock;
     if ($('#hret-list')) $('#hret-list').onclick = toStock;
   }
+
+  // ---------- إيصال الاستلام + اللي اتستلم النهارده ----------
+  const rWhen = s => s ? new Date(s).toLocaleString('ar-EG', { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const rTime = s => s ? new Date(s).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }) : '';
+  const rChips = (l, bad) => (l || []).filter(Boolean).map(v => `<span dir="ltr" style="display:inline-block;margin:2px;padding:3px 9px;border-radius:999px;font-weight:700;font-size:13px;${bad ? 'background:rgba(220,38,38,.14);color:#dc2626' : 'background:rgba(22,163,74,.14);color:#16a34a'}">${esc(v)}</span>`).join('');
+  const rSplit = v => Array.isArray(v) ? v : String(v || '').split('،').map(x => x.trim()).filter(Boolean);
+  function showReceipt(x){
+    const ok = x.status === 'استلمت كامل', inn = rSplit(x.inn), out = rSplit(x.out);
+    $('#sheet').innerHTML = `<div class="grab"></div>
+      <div style="text-align:center;padding:6px 0 2px"><div style="font-size:56px;line-height:1.1">${ok ? '✅' : inn.length ? '⚠️' : '❌'}</div>
+      <h2 style="margin:6px 0 4px;font-size:20px">${ok ? 'اتستلم ودخل المخزن' : inn.length ? 'اتستلم ناقص' : 'اتسجل ومادخلش حاجة المخزن'}</h2>
+      <p style="margin:0;font-weight:700">${esc([x.customer, x.phone].filter(Boolean).join(' · '))}</p>
+      <p class="sub" style="margin:2px 0 0"><span class="num">${esc(x.tn)}</span>${x.type ? ' · ' + esc(x.type) : ''}</p></div>
+      ${inn.length ? `<p class="sub" style="margin:12px 0 2px;font-weight:700">دخل المخزن (<span class="num">${fmt(inn.length)}</span> قطعة):</p><div>${rChips(inn)}</div>` : ''}
+      ${out.length ? `<p class="sub" style="margin:10px 0 2px;font-weight:700;color:#dc2626">مادخلش:</p><div>${rChips(out, true)}</div>` : ''}
+      ${x.note ? `<p class="sub" style="margin:8px 0 0">ملاحظة: ${esc(x.note)}</p>` : ''}
+      <p class="sub" style="margin:12px 0 0;text-align:center">اتستلم ${esc(rWhen(x.at))} · ${esc(x.by || '')}</p>
+      <div class="row-btns" style="margin-top:12px"><button class="abtn pri" id="close">تمام</button></div>`;
+    $('#close').onclick = () => closeSheet();
+  }
+  function recentBox(rc){
+    const td = new Date().toDateString(), t = rc.filter(r => r.at && new Date(r.at).toDateString() === td), o = rc.filter(r => !t.includes(r));
+    const li = r => `<li style="cursor:default"><div class="who"><b>${r.status === 'استلمت كامل' ? '✅' : r.status === 'اتستلم قبل كده' ? '☑️' : '⚠️'} ${esc(r.customer || '')} · <span class="num">${esc(r.tn)}</span></b><small style="white-space:normal">${esc([r.status, r.inn ? 'دخل: ' + r.inn : '', r.out ? 'مادخلش: ' + r.out : '', r.note].filter(Boolean).join(' · '))}</small></div><div class="end"><small>${esc(rTime(r.at))}</small><small>${esc(r.by || '')}</small></div></li>`;
+    return `<div style="border-top:1px solid var(--line,#2a2f3a);margin-top:12px;padding-top:12px">
+      <h2 style="font-size:16px;margin:0 0 2px">✅ اتستلم النهارده <span class="rbadge num">${fmt(t.length)}</span></h2>
+      ${t.length ? `<ul class="list">${t.map(li).join('')}</ul>` : '<p class="sub" style="margin:0">لسه مفيش مرتجع اتستلم النهارده</p>'}
+      ${o.length ? `<details><summary>اتستلم قبل كده (${fmt(o.length)})</summary><ul class="list">${o.map(r => li(r).replace('<small>' + esc(rTime(r.at)) + '</small>', '<small>' + esc(new Date(r.at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })) + ' ' + esc(rTime(r.at)) + '</small>')).join('')}</ul></details>` : ''}</div>`;
+  }
   function openReturn(tn){
     const R = STK.d && (STK.d.returns || STK.retDemo); const r = R && (R.arrived || []).concat(R.cur || []).find(x => x.tn === tn); if (!r) return;
     const admin = !!R.canResolve, items = STK.d.items || [];
@@ -1215,10 +1244,9 @@ nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge)
       if (n < r.lines.length && !note) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = 'فيه قطع مش متعلّمة: اكتب في الملاحظة إيه اللي حصل'; return; }
       const btn = $('#r-save'); btn.disabled = true; $('#r-msg').className = 'msg'; $('#r-msg').textContent = 'بنسجّل…';
       try {
-        if (!API) { R.arrived = R.arrived.filter(x => x.tn !== tn); R.cur = (R.cur || []).filter(x => x.tn !== tn); toast('عرض تجريبي: اتسجل ✓'); closeSheet(); renderReturns(); renderHomeRet(); return; }
+        if (!API) { const inn = r.lines.filter((l, i) => got[i] && (l.v || pick[i])).map((l, i) => l.v || pick[i]), out = r.lines.filter((l, i) => !got[i]).map(l => l.v || l.text), rc = { tn, type: r.type, customer: r.customer, phone: r.phone, status: !out.length ? 'استلمت كامل' : inn.length ? 'استلمت ناقص' : 'ما دخلش حاجة', inn, out, note, by: USER.name || 'تجريبي', at: new Date().toISOString() }; R.arrived = R.arrived.filter(x => x.tn !== tn); (R.cur || []).forEach(x => { if (x.tn === tn) x.done = { at: rc.at, by: rc.by, inn: inn.join('، '), out: out.join('، ') }; }); R.recent = [Object.assign({}, rc, { inn: inn.join('، '), out: out.join('، ') })].concat(R.recent || []); renderReturns(); renderHomeRet(); showReceipt(rc); return; }
         const d = await stockPost({ op: 'returnConfirm', tn, got, pick, note });
-        if (retIsCur(r)) STK.curQ = '';
-        closeSheet(); toast(d.added ? 'دخل المخزن ' + d.added + ' قطعة ✓' : 'اتسجل ✓');
+        showReceipt(d.receipt || { tn, type: r.type, customer: r.customer, phone: r.phone, status: d.status, inn: [], out: [], note, by: USER.name, at: new Date().toISOString() });
       } catch (err) { $('#r-msg').className = 'msg err'; $('#r-msg').textContent = err.message; btn.disabled = false; }
     };
   }

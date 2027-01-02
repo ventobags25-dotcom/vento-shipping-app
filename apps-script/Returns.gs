@@ -46,7 +46,8 @@ function retDone_(ss) {
   const sh = retSheet_(ss), done = {}, recent = [];
   if (sh.getLastRow() < 2) return { done: done, recent: recent };
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, RET_HEAD.length).getValues();
-  rows.forEach(r => { if (String(r[0]).trim()) done[String(r[0]).trim()] = 1; });
+  // done[البوليصة] = بيانات الاستلام (مين واستلم إمتى ودخل إيه) عشان التطبيق يوريها
+  rows.forEach(r => { const k = String(r[0]).trim(); if (k) done[k] = { status: r[4], inn: r[5], out: r[6], by: r[8], at: r[9] instanceof Date ? r[9].toISOString() : '' }; });
   rows.slice(-30).reverse().forEach(r => recent.push({
     tn: String(r[0]), type: r[1], customer: r[2], status: r[4], inn: r[5], out: r[6], note: r[7], by: r[8],
     at: r[9] instanceof Date ? r[9].toISOString() : ''
@@ -178,9 +179,10 @@ function returnsFor_(u, ss, d) {
     const today = b.coming.filter(r => r.today);
     b.arrived = b.arrived.concat(today); b.coming = b.coming.filter(r => !r.today);
     // مرتجعات المناديب مش بتظهر لوحدها: العامل بيدوّر بالاسم أو الموبايل على اللي وصل فعلاً ويستلمه
-    const cur = cu.arrived.concat(cu.coming).filter(r => !dn.done[r.tn]).map(r => Object.assign({}, r, { lines: retParse_(r.desc, byCode) }));
+    // اللي اتستلم بيفضل يظهر في البحث متعلّم «اتستلم» (مين وإمتى) عشان العامل مايحتارش ومايستلمهوش تاني
+    const cur = cu.arrived.concat(cu.coming).map(r => Object.assign({}, r, { lines: retParse_(r.desc, byCode), done: dn.done[r.tn] || null }));
     // المناديب قالوا سلّموه من أكتر من يومين ولسه مادخلش المخزن (للمدير)
-    const curLate = u.role === 'admin' ? cur.filter(r => r.got && r.gotAt && Date.now() - new Date(r.gotAt).getTime() >= 2 * DAY) : [];
+    const curLate = u.role === 'admin' ? cur.filter(r => !r.done && r.got && r.gotAt && Date.now() - new Date(r.gotAt).getTime() >= 2 * DAY) : [];
     // المرتجعات اليومية بس: اللي جاي مع المندوب النهارده أو اللي وصل النهارده (القديم ما بيظهرش)
     const tday = retDay_(Date.now());
     const arrived = b.arrived.filter(r => !dn.done[r.tn] && (r.today || (r.at && retDay_(r.at) === tday))).map(r => {
@@ -226,7 +228,7 @@ function returnConfirm_(u, ss, body) {
   const d = stockRead_(ss), dn = retDone_(ss);
   if (dn.done[tn]) return { error: 'المرتجع ده اتسجل قبل كده' };
   const all = returnsFor_(u, ss, d) || {};
-  const rec = (all.arrived || []).concat(all.cur || []).find(x => x.tn === tn);
+  const rec = (all.arrived || []).concat((all.cur || []).filter(x => !x.done)).find(x => x.tn === tn);
   if (!rec) return { error: 'المرتجع ده مش في قايمة المرتجعات المفتوحة' };
   const got = Array.isArray(body.got) ? body.got : [], pick = body.pick || {}, note = String(body.note || '').slice(0, 300);
   // المدير: مرتجع قديم اتستلم قبل السيستم → يختفي من غير ما يدخل المخزن تاني
@@ -252,9 +254,11 @@ function returnConfirm_(u, ss, body) {
     ms.getRange(start, 2, rows.length, 1).setNumberFormat('@');
     ms.getRange(start, 1, rows.length, 8).setValues(rows);
   }
-  const status = !out.length ? 'استلمت كامل' : inn.length ? 'استلمت ناقص' : 'ما دخلش حاجة';
-  retSheet_(ss).appendRow([tn, rec.type, rec.customer, rec.at ? new Date(rec.at) : '', status, inn.join('، '), out.join('، '), note, u.name, new Date()]);
+  const status = !out.length ? 'استلمت كامل' : inn.length ? 'استلمت ناقص' : 'ما دخلش حاجة', when = new Date();
+  retSheet_(ss).appendRow([tn, rec.type, rec.customer, rec.at ? new Date(rec.at) : '', status, inn.join('، '), out.join('، '), note, u.name, when]);
   audit_(u, 'استلام مرتجع', tn + ' · ' + status + (inn.length ? ' · دخل: ' + inn.join('، ') : '') + (out.length ? ' · ما دخلش: ' + out.join('، ') : '') + (note ? ' · ' + note : ''));
   if (out.length) notifyOwner_('📦 Vento: مرتجع وصل ناقص أو فيه مشكلة', 'البوليصة: ' + tn + '\nاستلمه: ' + u.name + '\nما دخلش المخزن: ' + out.join('، ') + (note ? '\nملاحظة: ' + note : ''));
-  return { ok: true, status: status, added: inn.length };
+  // إيصال الاستلام اللي بيظهر للعامل بعد ما يدوس «استلمت»
+  return { ok: true, status: status, added: inn.length,
+    receipt: { tn: tn, type: rec.type, customer: rec.customer, phone: rec.phone || '', status: status, inn: inn, out: out, note: note, by: u.name, at: when.toISOString() } };
 }
